@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Renders the localized EndTracker navigation &amp; standby HUD overlay in Minecraft 26.3.
+ * Renders the localized EndTracker navigation &amp; standby HUD overlay in Minecraft 26.2.
  */
 public final class EndTrackerHud implements HudElement {
 

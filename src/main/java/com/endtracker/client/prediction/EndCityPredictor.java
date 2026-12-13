@@ -14,16 +14,17 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.VanillaPackResources;
 import net.minecraft.server.packs.repository.ServerPacksSource;
-import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.TheEndBiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -35,7 +36,6 @@ import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.EndCityPieceAccessor;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -153,7 +153,7 @@ public final class EndCityPredictor {
         if (cachedSimplexNoise == null || cachedSeed != worldSeed) {
             LegacyRandomSource rand = new LegacyRandomSource(worldSeed);
             rand.consumeCount(17292);
-            cachedSimplexNoise = new SimplexNoise(rand, true);
+            cachedSimplexNoise = new SimplexNoise(rand);
             cachedSeed = worldSeed;
         }
         return cachedSimplexNoise;
@@ -194,7 +194,7 @@ public final class EndCityPredictor {
                 long l1 = (long)(k + i);
                 long l2 = (long)(l + j);
                 if (l1 * l1 + l2 * l2 > 4096L) {
-                    if (simplex.get((double)l1, (double)l2) < -0.9f) {
+                    if (simplex.getValue((double)l1, (double)l2) < -0.9f) {
                         float f1 = (Math.abs((float)l1) * 3439.0f + Math.abs((float)l2) * 147.0f) % 13.0f + 9.0f;
                         float f2 = (float)(i1 - i * 2);
                         float f3 = (float)(j1 - j * 2);
@@ -235,7 +235,9 @@ public final class EndCityPredictor {
         }
 
         VanillaPackResources vanillaPack = ServerPacksSource.createVanillaPackSource();
-        ResourceManager resourceManager = vanillaPack.asResourceManager();
+        MultiPackResourceManager resourceManager = new MultiPackResourceManager(
+                PackType.SERVER_DATA, List.<PackResources>of(vanillaPack)
+        );
 
         StructureTemplateManager templateManager;
         Path tmpRoot = Files.createTempDirectory("endtracker-sim");
@@ -248,7 +250,7 @@ public final class EndCityPredictor {
             deleteDirectoryQuietly(tmpRoot);
         }
 
-        HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
+        HolderLookup.Provider registries = VanillaRegistries.createLookup();
         Holder.Reference<NoiseGeneratorSettings> noiseSettings = registries
                 .lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.END);
@@ -279,9 +281,9 @@ public final class EndCityPredictor {
         }
         VanillaEndResources res = getVanillaResources();
         RandomState randomState = RandomState.create(
+                res.noiseSettings().value(),
                 res.registries().lookupOrThrow(Registries.NOISE),
-                worldSeed,
-                res.noiseSettings().value()
+                worldSeed
         );
         cachedClientSim = new ClientSeedSimulation(worldSeed, res, randomState);
         return cachedClientSim;
@@ -344,15 +346,12 @@ public final class EndCityPredictor {
             Structure endCity = endCityOpt.get().value();
             ChunkGenerator generator = endLevel.getChunkSource().getGenerator();
             RandomState randomState = endLevel.getChunkSource().randomState();
-            SamplerContext samplerContext = SamplerContext.builder().enableCaches().build();
-            Climate.Sampler climateSampler = randomState.createClimateSampler(samplerContext);
-            StructureTemplateManager templateManager = endLevel.getServer().getStructureTemplateManager();
+            StructureTemplateManager templateManager = endLevel.getServer().getStructureManager();
 
             Structure.GenerationContext context = new Structure.GenerationContext(
                     endLevel.registryAccess(),
                     generator,
                     generator.getBiomeSource(),
-                    climateSampler,
                     randomState,
                     templateManager,
                     endLevel.getSeed(),
@@ -374,14 +373,11 @@ public final class EndCityPredictor {
         try {
             ClientSeedSimulation sim = getClientSeedSimulation(worldSeed);
             VanillaEndResources res = sim.resources();
-            SamplerContext samplerContext = SamplerContext.builder().enableCaches().build();
-            Climate.Sampler climateSampler = sim.randomState().createClimateSampler(samplerContext);
 
             Structure.GenerationContext context = new Structure.GenerationContext(
                     RegistryAccess.EMPTY,
                     res.generator(),
                     res.biomeSource(),
-                    climateSampler,
                     sim.randomState(),
                     res.templateManager(),
                     worldSeed,

@@ -1,9 +1,9 @@
-# End City Tracker
+# End City Tracker (Minecraft 26.2)
 
-Client-side Fabric mod for Minecraft **26.3** and **26.2** that detects, tracks, and guides you to **End Cities** and **End Ships (Elytra)** with a clean HUD compass, clickable `/et` chat menu, and automatic **Xaero's Minimap & World Map** integration.
+Client-side Fabric mod for Minecraft **26.2** and **26.3** that detects, tracks, and guides you to **End Cities** and **End Ships (Elytra)** with a clean HUD compass, clickable `/et` chat menu, and automatic **Xaero's Minimap & World Map** integration.
 
-- **Minecraft 26.3:** `main` branch (current)
-- **Minecraft 26.2:** [`mc-26.2`](../../tree/mc-26.2) branch
+- **Minecraft 26.3:** [`main`](../../tree/main) branch
+- **Minecraft 26.2:** `mc-26.2` branch (current)
 - **Downloads:** [Modrinth](https://modrinth.com/mod/end-city-tracker) · CurseForge (Project ID `1872971`)
 
 ![Live End Ship HUD & Waypoints](docs/hud.png)
@@ -43,7 +43,7 @@ Run `/et` to open the interactive clickable chat menu — no need to memorize co
 
 ## Requirements
 
-- **Minecraft:** `26.3` (`main` branch) or `26.2` (`mc-26.2` branch)
+- **Minecraft:** `26.2` (`mc-26.2` branch) or `26.3` (`main` branch)
 - **Mod Loader:** Fabric Loader (`>=0.16.0`)
 - **Required:** [Fabric API](https://modrinth.com/mod/fabric-api)
 - **Optional:** [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) / [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map)

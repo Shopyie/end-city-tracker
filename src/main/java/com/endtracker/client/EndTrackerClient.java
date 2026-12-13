@@ -18,7 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Main entry point for the EndTracker client-side mod in Minecraft 26.3.
+ * Main entry point for the EndTracker client-side mod in Minecraft 26.2.
  */
 public class EndTrackerClient implements ClientModInitializer {
 
@@ -28,7 +28,7 @@ public class EndTrackerClient implements ClientModInitializer {
     public static final KeyMapping TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(
             new KeyMapping(
                     "key.endtracker.toggle_hud",
-                    InputConstants.Type.KEYBOARD,
+                    InputConstants.Type.KEYSYM,
                     InputConstants.KEY_H,
                     KeyMapping.Category.MISC
             )
@@ -39,7 +39,7 @@ public class EndTrackerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 26.3...");
+        LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 26.2...");
 
         // 1. Load persisted local JSON
         EndCityDataStore.load();
