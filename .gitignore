@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# Local JDK / runtime / logs
+.jdk-*/
+run/
+logs/
+__pycache__/
+gallery/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
