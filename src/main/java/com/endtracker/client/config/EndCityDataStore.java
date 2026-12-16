@@ -73,6 +73,10 @@ public final class EndCityDataStore {
     private static volatile UUID targetEntryId = null;
 
     // Continuous auto-search (seed mode) and seedless corridor routing (transient per session)
+    // Changed only on the client thread. An older prediction must never take over a new search.
+    private static long searchRevision;
+    private static final Set<UUID> skippedEntries = new HashSet<>();
+    private static final List<long[]> skippedPredictions = new ArrayList<>();
     private static volatile boolean continuousSearch = false;
     private static volatile boolean seedlessRouting = false;
     private static final CopyOnWriteArrayList<long[]> skippedRouteNodes = new CopyOnWriteArrayList<>();
@@ -164,7 +168,7 @@ public final class EndCityDataStore {
             LOGGER.info("[EndTracker] World changed from '{}' to '{}'. Loading world data.", currentWorldKey, active);
             currentWorldKey = active;
             entries.clear();
-            reachedCandidates.clear();
+            resetSearchHistory();
             exploredCells.clear();
             skippedRouteNodes.clear();
             liveLootStates.clear();
@@ -202,16 +206,20 @@ public final class EndCityDataStore {
             if (root == null) return;
 
             if (root.has("seed") && !root.get("seed").isJsonNull()) {
-                worldSeed = root.get("seed").getAsLong();
+                try {
+                    worldSeed = root.get("seed").getAsLong();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("[EndTracker] Ignoring invalid seed for world '{}'", worldKey);
+                }
             }
 
-            if (root.has("onlyShips") && !root.get("onlyShips").isJsonNull()) {
+            if (root.has("onlyShips") && root.get("onlyShips").isJsonPrimitive()) {
                 onlyShips = root.get("onlyShips").getAsBoolean();
             } else {
                 onlyShips = false;
             }
 
-            if (root.has("hudEnabled") && !root.get("hudEnabled").isJsonNull()) {
+            if (root.has("hudEnabled") && root.get("hudEnabled").isJsonPrimitive()) {
                 hudEnabled = root.get("hudEnabled").getAsBoolean();
             } else {
                 hudEnabled = true;
@@ -220,7 +228,7 @@ public final class EndCityDataStore {
             if (root.has("radarMode") && !root.get("radarMode").isJsonNull()) {
                 try {
                     radarMode = RadarMode.valueOf(root.get("radarMode").getAsString().toUpperCase(Locale.ROOT));
-                } catch (IllegalArgumentException e) {
+                } catch (RuntimeException e) {
                     radarMode = RadarMode.AUTO;
                 }
             } else {
@@ -250,6 +258,26 @@ public final class EndCityDataStore {
                     } catch (Exception e) {
                         LOGGER.warn("[EndTracker] Skipping malformed entry: {}", e.getMessage());
                     }
+                }
+            }
+
+            if (hasTarget) {
+                JsonObject target = root.getAsJsonObject("target");
+                EndCityEntry saved = null;
+                if (target.has("entryId")) {
+                    try {
+                        saved = findEntryById(UUID.fromString(target.get("entryId").getAsString()));
+                    } catch (RuntimeException ignored) {
+                        // Stale or invalid IDs cannot designate a new prediction.
+                    }
+                    if (saved == null) hasTarget = false;
+                } else {
+                    // Older saves stored only coordinates for both real and predicted targets.
+                    saved = findEntryNear(targetX, targetZ, 0.0);
+                }
+                if (saved != null) {
+                    if (saved.visited() || (onlyShips && !saved.hasShip())) hasTarget = false;
+                    else selectEntry(saved);
                 }
             }
 
@@ -302,6 +330,7 @@ public final class EndCityDataStore {
                 t.addProperty("y", targetY);
                 t.addProperty("z", targetZ);
                 t.addProperty("hasShip", targetHasShip);
+                if (targetEntryId != null) t.addProperty("entryId", targetEntryId.toString());
                 root.add("target", t);
             }
 
@@ -442,7 +471,7 @@ public final class EndCityDataStore {
         double bestDistSq = Double.MAX_VALUE;
         for (EndCityEntry entry : entries) {
             if (entry.visited()) continue;
-            if (respectShipFilter && onlyShips && !entry.hasShip()) continue;
+            if (respectShipFilter && ((onlyShips && !entry.hasShip()) || isSkipped(entry))) continue;
             double dx = entry.x() - px;
             double dz = entry.z() - pz;
             double distSq = dx * dx + dz * dz;
@@ -462,6 +491,32 @@ public final class EndCityDataStore {
             if (dx * dx + dz * dz < rSq) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    public static void resetSearchHistory() {
+        searchRevision++;
+        reachedCandidates.clear();
+        skippedEntries.clear();
+        skippedPredictions.clear();
+    }
+
+    public static long getSearchRevision() {
+        return searchRevision;
+    }
+
+    public static void skipCity(int x, int z, UUID id) {
+        markCandidateReached(x, z);
+        EndCityEntry entry = id == null ? findEntryNear(x, z, DEDUP_RADIUS) : findEntryById(id);
+        if (entry != null) skippedEntries.add(entry.id());
+        else skippedPredictions.add(new long[]{x, z});
+    }
+
+    public static boolean isSkipped(EndCityEntry entry) {
+        if (skippedEntries.contains(entry.id())) return true;
+        for (long[] pt : skippedPredictions) {
+            if (entry.distanceHorizontalTo(pt[0], pt[1]) < DEDUP_RADIUS) return true;
         }
         return false;
     }
@@ -501,6 +556,7 @@ public final class EndCityDataStore {
         checkWorldChange();
         return entries.stream()
                 .filter(e -> !e.visited())
+                .filter(e -> !isSkipped(e))
                 .filter(e -> !onlyShips || e.hasShip())
                 .min(Comparator.comparingDouble(e -> e.distanceHorizontalTo(px, pz)))
                 .orElse(null);
@@ -591,7 +647,9 @@ public final class EndCityDataStore {
         for (int i = 0; i < entries.size(); i++) {
             EndCityEntry existing = entries.get(i);
             if (existing.id().equals(id) && !existing.hasShip()) {
-                EndCityEntry updated = existing.withShip(true).withPosition(shipX, shipY, shipZ);
+                // Visiting a city before its ship loaded does not mean the Elytra was taken.
+                EndCityEntry updated = existing.withShip(true).withVisited(existing.elytraLooted())
+                        .withPosition(shipX, shipY, shipZ);
                 entries.set(i, updated);
                 if (Objects.equals(targetEntryId, id)) {
                     targetX = shipX;
@@ -622,7 +680,7 @@ public final class EndCityDataStore {
     public static void clearAll() {
         checkWorldChange();
         entries.clear();
-        reachedCandidates.clear();
+        resetSearchHistory();
         exploredCells.clear();
         skippedRouteNodes.clear();
         liveLootStates.clear();
@@ -647,6 +705,7 @@ public final class EndCityDataStore {
     }
 
     public static void setContinuousSearch(boolean active) {
+        searchRevision++;
         continuousSearch = active;
     }
 
@@ -693,6 +752,7 @@ public final class EndCityDataStore {
 
     public static void setOnlyShips(boolean only) {
         checkWorldChange();
+        if (onlyShips != only) searchRevision++;
         onlyShips = only;
         save();
     }
@@ -709,8 +769,7 @@ public final class EndCityDataStore {
             net.minecraft.client.server.IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
             if (server != null && server.overworld() != null) {
                 long spSeed = server.overworld().getSeed();
-                worldSeed = spSeed;
-                save();
+                setWorldSeed(spSeed);
                 LOGGER.info("[EndTracker] Singleplayer world seed loaded by user command: {}", spSeed);
                 return spSeed;
             }
@@ -720,6 +779,7 @@ public final class EndCityDataStore {
 
     public static void clearWorldSeed() {
         checkWorldChange();
+        resetSearchHistory();
         worldSeed = null;
         if (continuousSearch) {
             continuousSearch = false;
@@ -739,6 +799,14 @@ public final class EndCityDataStore {
 
     public static void setWorldSeed(Long seed) {
         checkWorldChange();
+        if (!Objects.equals(seed, worldSeed)) {
+            resetSearchHistory();
+            if (hasTarget && !targetIsRoute && targetEntryId == null) {
+                hasTarget = false;
+                targetHasShip = false;
+            }
+            XaeroIntegration.removeEstimatedWaypoints();
+        }
         worldSeed = seed;
         save();
     }
@@ -764,6 +832,11 @@ public final class EndCityDataStore {
 
     public static void setEntryTarget(EndCityEntry entry) {
         if (entry == null) return;
+        selectEntry(entry);
+        save();
+    }
+
+    private static void selectEntry(EndCityEntry entry) {
         targetX = entry.x();
         targetY = entry.y();
         targetZ = entry.z();
@@ -771,10 +844,10 @@ public final class EndCityDataStore {
         targetIsRoute = false;
         targetEntryId = entry.id();
         hasTarget = true;
-        save();
     }
 
     public static void setRouteTarget(int x, int y, int z) {
+        if (hasTarget && !targetIsRoute) clearTarget();
         targetX = x;
         targetY = y;
         targetZ = z;

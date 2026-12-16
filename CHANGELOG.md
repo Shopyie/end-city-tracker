@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.1] - 2026-12-16
+
+### Fixed
+- **Skipping Targets & Elytra Loot Status**
+  - `/et skip` now advances navigation without marking the city or ship as looted. Use **`K`** or **`/et done`** to confirm loot.
+  - If a ship loads after you have already visited the city, its Elytra stays unlooted until detected or confirmed manually.
+- **Saved Targets & Seed-Based Navigation**
+  - Saved targets now follow the same city after rejoining, even when its coordinates are refined.
+  - Fixed outdated search results overriding a new seed or Ships-only filter. Navigation now considers nearby saved, unlooted cities alongside predictions.
+- **Xaero's Minimap & World Map**
+  - Waypoint cleanup now checks both the name and symbol. Personal markers using `S`, `E`, `★` or `→` are no longer removed based on their symbol alone.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added

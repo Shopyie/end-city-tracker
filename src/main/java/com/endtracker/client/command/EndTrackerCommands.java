@@ -5,7 +5,6 @@ import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
 import com.endtracker.client.detection.ClientEndCityDetector;
 import com.endtracker.client.integration.XaeroIntegration;
-import com.endtracker.client.prediction.EndCityPredictor;
 import com.endtracker.client.render.EndTrackerHud;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -23,8 +22,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
 
 /**
  * Clean, user-friendly client-side commands for EndTracker.
@@ -159,63 +156,10 @@ public final class EndTrackerCommands {
         XaeroIntegration.removeRouteWaypoints();
         EndCityDataStore.setContinuousSearch(true);
 
-        double px = player.getX();
-        double pz = player.getZ();
-        String worldKeySnapshot = EndCityDataStore.getCurrentWorldKey();
-        boolean onlyShipsSnapshot = EndCityDataStore.isOnlyShips();
-        List<EndCityEntry> existing = EndCityDataStore.getEntries();
-        List<long[]> reached = EndCityDataStore.getReachedCandidatesSnapshot();
-
+        EndCityDataStore.clearTarget();
+        XaeroIntegration.removeEstimatedWaypoints();
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.start_searching")));
-
-        EndCityPredictor.findNearbyPredictionsAsync(seed, px, pz, 15, 3, existing, onlyShipsSnapshot, reached)
-                .thenAccept(predictions -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc != null) {
-                        mc.execute(() -> {
-                            LocalPlayer curPlayer = mc.player;
-                            if (curPlayer == null
-                                    || !EndCityDataStore.isContinuousSearch()
-                                    || !Objects.equals(worldKeySnapshot, EndCityDataStore.getCurrentWorldKey())) {
-                                return;
-                            }
-
-                            if (predictions.isEmpty()) {
-                                curPlayer.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.none_nearby")));
-                                return;
-                            }
-
-                            XaeroIntegration.removeEstimatedWaypoints();
-                            for (EndCityPredictor.PredictedCity p : predictions) {
-                                String wpName = p.hasShip() ? "End Ship (Est)" : "End City (Est)";
-                                XaeroIntegration.addWaypoint(wpName, p.blockX(), p.blockY(), p.blockZ(), true, p.hasShip());
-                            }
-
-                            EndCityPredictor.PredictedCity closest = predictions.get(0);
-                            EndCityDataStore.setTarget(closest.blockX(), closest.blockY(), closest.blockZ(), closest.hasShip());
-
-                            EndCityEntry matching = EndCityDataStore.findEntryNear(
-                                    closest.blockX(), closest.blockZ(), EndCityDataStore.DEDUP_RADIUS);
-                            if (matching != null && !matching.visited()
-                                    && (!onlyShipsSnapshot || matching.hasShip())) {
-                                EndCityDataStore.setEntryTarget(matching);
-                            }
-
-                            String label = I18n.get(closest.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
-                            String xaeroTag = XaeroIntegration.isXaeroAvailable() ? I18n.get("endtracker.label.xaero_active") : "";
-                            curPlayer.sendSystemMessage(Component.literal(I18n.get(
-                                    "endtracker.msg.start_target_set",
-                                    label, closest.blockX(), closest.blockY(), closest.blockZ(),
-                                    Math.round(closest.distanceToPlayer()), xaeroTag
-                            )));
-                            curPlayer.sendSystemMessage(Component.literal(I18n.get(
-                                    "endtracker.msg.start_auto_hint",
-                                    EndTrackerClient.getEnglishKeyLabel(EndTrackerClient.MARK_LOOTED_KEY, "K")
-                            )));
-                        });
-                    }
-                });
-
+        ClientEndCityDetector.startPrediction(player);
         return 1;
     }
 
@@ -241,6 +185,7 @@ public final class EndTrackerCommands {
         EndCityDataStore.setContinuousSearch(false);
         EndCityDataStore.setSeedlessRouting(false);
         EndCityDataStore.clearTarget();
+        EndCityDataStore.resetSearchHistory();
         XaeroIntegration.removeEstimatedWaypoints();
         XaeroIntegration.removeRouteWaypoints();
 
@@ -270,17 +215,7 @@ public final class EndTrackerCommands {
             return 1;
         }
 
-        EndCityDataStore.markCandidateReached(tx, tz);
-        UUID entryId = EndCityDataStore.getTargetEntryId();
-        if (entryId != null) {
-            EndCityDataStore.markVisited(entryId);
-        } else {
-            for (EndCityEntry entry : EndCityDataStore.getEntries()) {
-                if (!entry.visited() && entry.distanceHorizontalTo(tx, tz) < EndCityDataStore.DEDUP_RADIUS) {
-                    EndCityDataStore.markVisited(entry.id());
-                }
-            }
-        }
+        EndCityDataStore.skipCity(tx, tz, EndCityDataStore.getTargetEntryId());
         XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, 140.0);
         EndCityDataStore.clearTarget();
 
@@ -365,6 +300,7 @@ public final class EndTrackerCommands {
     }
 
     private static int executeSetShips(CommandContext<FabricClientCommandSource> context, boolean enable) {
+        if (enable != EndCityDataStore.isOnlyShips()) XaeroIntegration.removeEstimatedWaypoints();
         EndCityDataStore.setOnlyShips(enable);
         context.getSource().sendFeedback(Component.literal(I18n.get(
                 enable ? "endtracker.msg.ships_on" : "endtracker.msg.ships_off"
