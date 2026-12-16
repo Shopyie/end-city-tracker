@@ -279,11 +279,14 @@ public final class XaeroIntegration {
     }
 
     private static boolean shouldRemoveWaypoint(String name, String initials, RemoveFilter filter) {
-        boolean isEst = (name != null && name.contains("(Est)")) || "?".equals(initials) || "★".equals(initials);
-        boolean isRoute = "Route (Unexplored)".equals(name) || "→".equals(initials);
-        boolean isConfirmedCity = "End City".equals(name) || "E".equals(initials);
-        boolean isConfirmedShip = "End Ship".equals(name) || "S".equals(initials);
-        boolean isLooted = "End Ship (Looted)".equals(name) || "End City (Looted)".equals(name) || "✓".equals(initials);
+        // A symbol alone is not ownership: players also use S, E, stars and arrows.
+        boolean isEst = ("End City (Est)".equals(name) && "?".equals(initials))
+                || ("End Ship (Est)".equals(name) && "★".equals(initials));
+        boolean isRoute = "Route (Unexplored)".equals(name) && "→".equals(initials);
+        boolean isConfirmedCity = "End City".equals(name) && "E".equals(initials);
+        boolean isConfirmedShip = "End Ship".equals(name) && "S".equals(initials);
+        boolean isLooted = ("End Ship (Looted)".equals(name) && "S".equals(initials))
+                || ("End City (Looted)".equals(name) && "E".equals(initials));
 
         return switch (filter) {
             case ESTIMATED_ONLY -> isEst;
@@ -316,6 +319,7 @@ public final class XaeroIntegration {
 
         for (Path base : baseDirs) {
             if (!Files.isDirectory(base)) continue;
+            // Fallback aliases are alternatives, never edit multiple worlds for one request.
             for (String worldName : activeWorldNames) {
                 Path worldDir = base.resolve(worldName);
                 if (!Files.isDirectory(worldDir)) continue;
@@ -370,9 +374,12 @@ public final class XaeroIntegration {
                                         StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
                                 LOGGER.debug("[EndTracker-Xaero] Updated {} on disk.", file.getFileName());
                             }
-                        } catch (Throwable ignored) {}
+                        } catch (Exception e) {
+                            LOGGER.warn("[EndTracker-Xaero] Could not update {}", file, e);
+                        }
                     }
                 }
+                return;
             }
         }
     }
@@ -561,7 +568,7 @@ public final class XaeroIntegration {
             rootsToUse.add(modernRoot);
         }
 
-        String waypointLine = String.format(
+        String waypointLine = String.format(Locale.ROOT,
                 "waypoint:%s:%s:%d:%d:%d:%d:false:0:gui.xaero_default:false:0:1:true",
                 name, symbol, x, y, z, color
         );
@@ -644,7 +651,8 @@ public final class XaeroIntegration {
                 if (rootContainer != null) {
                     Path dirPath = (Path) rootContainer.getClass().getMethod("getDirectoryPath").invoke(rootContainer);
                     if (dirPath != null && dirPath.getFileName() != null) {
-                        names.add(dirPath.getFileName().toString());
+                        String folder = dirPath.getFileName().toString();
+                        if (isWorldFolder(folder)) return Set.of(folder);
                     }
                 }
             }
@@ -677,10 +685,18 @@ public final class XaeroIntegration {
             }
         } catch (Throwable ignored) {}
 
-        if (names.isEmpty()) {
-            names.add("default");
-        }
+        names.removeIf(name -> !isWorldFolder(name));
         return names;
+    }
+
+    private static boolean isWorldFolder(String name) {
+        if (name == null || name.isBlank() || name.equals(".") || name.equals("..")) return false;
+        try {
+            Path path = Path.of(name);
+            return path.getRoot() == null && path.getNameCount() == 1;
+        } catch (InvalidPathException invalid) {
+            return false;
+        }
     }
 
     private static String sanitize(String raw) {

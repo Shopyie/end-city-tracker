@@ -34,7 +34,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Client-side End City detector, live Elytra/Shulker loot verifier,
@@ -67,7 +66,9 @@ public final class ClientEndCityDetector {
     private static int emptyPredictionChecks = 0;
     private static int lastCheckedTargetX = Integer.MIN_VALUE;
     private static int lastCheckedTargetZ = Integer.MIN_VALUE;
-    private static final AtomicBoolean isSearchingAsync = new AtomicBoolean(false);
+    private static long pendingRevision = -1;
+    private static long emptyRevision = -1;
+    private static double emptyX, emptyZ;
 
     private ClientEndCityDetector() {}
 
@@ -143,7 +144,10 @@ public final class ClientEndCityDetector {
                     }
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (RuntimeException failure) {
+            LOGGER.warn("[EndTracker] Incomplete entity scan, skipping loot check", failure);
+            return;
+        }
 
         for (int idx = 0; idx < nearbyUnvisited.size(); idx++) {
             EndCityEntry entry = nearbyUnvisited.get(idx);
@@ -294,7 +298,8 @@ public final class ClientEndCityDetector {
             boolean matchesId = Objects.equals(EndCityDataStore.getTargetEntryId(), ref.id());
             double tdx = EndCityDataStore.getTargetX() - ref.x();
             double tdz = EndCityDataStore.getTargetZ() - ref.z();
-            if (matchesId || (tdx * tdx + tdz * tdz) < EndCityDataStore.DEDUP_RADIUS * EndCityDataStore.DEDUP_RADIUS) {
+            if (matchesId || (EndCityDataStore.getTargetEntryId() == null
+                    && (tdx * tdx + tdz * tdz) < EndCityDataStore.DEDUP_RADIUS * EndCityDataStore.DEDUP_RADIUS)) {
                 EndCityDataStore.markCandidateReached(EndCityDataStore.getTargetX(), EndCityDataStore.getTargetZ());
                 EndCityDataStore.markCandidateReached(ref.x(), ref.z());
                 XaeroIntegration.removeNearbyEstimatedWaypoint(ref.x(), ref.z(), EndCityDataStore.DEDUP_RADIUS);
@@ -315,7 +320,7 @@ public final class ClientEndCityDetector {
      * Manually confirms that the active or nearest End Ship/City has been looted (/et done or K).
      */
     public static boolean confirmManualLoot(LocalPlayer player) {
-        if (player == null) return false;
+        if (player == null || !player.level().dimension().equals(Level.END)) return false;
 
         EndCityEntry targetEntry = null;
         UUID targetId = EndCityDataStore.getTargetEntryId();
@@ -332,8 +337,9 @@ public final class ClientEndCityDetector {
                 targetEntry = candidate;
             }
         }
-        if (targetEntry == null) {
-            targetEntry = EndCityDataStore.findNearestUnvisitedWithin(player.getX(), player.getZ(), 160.0, false);
+        if (targetEntry == null || targetEntry.distanceHorizontalTo(player.getX(), player.getZ()) > 160.0) {
+            EndCityEntry nearby = EndCityDataStore.findNearestUnvisitedWithin(player.getX(), player.getZ(), 160.0, false);
+            if (nearby != null) targetEntry = nearby;
         }
 
         if (targetEntry != null) {
@@ -409,7 +415,7 @@ public final class ClientEndCityDetector {
                     }
                 } else {
                     double dist = Math.hypot(tx - px, tz - pz);
-                    if (dist <= 45.0) {
+                    if (dist <= 45.0 && player.level().getChunkSource().hasChunk(tx >> 4, tz >> 4)) {
                         emptyPredictionChecks++;
                         if (emptyPredictionChecks < 3) {
                             return;
@@ -419,78 +425,82 @@ public final class ClientEndCityDetector {
                         EndCityDataStore.clearTarget();
                         emptyPredictionChecks = 0;
                     } else {
+                        emptyPredictionChecks = 0;
                         return;
                     }
                 }
             }
         }
 
-        if (isSearchingAsync.compareAndSet(false, true)) {
-            final String worldKeySnapshot = EndCityDataStore.getCurrentWorldKey();
-            final boolean onlyShipsSnapshot = EndCityDataStore.isOnlyShips();
-            final List<EndCityEntry> existingSnapshot = EndCityDataStore.getEntries();
-            final List<long[]> reachedSnapshot = EndCityDataStore.getReachedCandidatesSnapshot();
+        requestPrediction(player, seed, false);
+    }
 
-            EndCityPredictor.findNearbyPredictionsAsync(
-                            seed, px, pz, 15, 3, existingSnapshot, onlyShipsSnapshot, reachedSnapshot
-                    )
-                    .thenAccept(candidates -> {
-                        Minecraft mc = Minecraft.getInstance();
-                        if (mc != null) {
-                            mc.execute(() -> {
-                                try {
-                                    LocalPlayer currentPlayer = mc.player;
-                                    if (currentPlayer == null
-                                            || !EndCityDataStore.isContinuousSearch()
-                                            || !Objects.equals(worldKeySnapshot, EndCityDataStore.getCurrentWorldKey())) {
-                                        return;
-                                    }
+    public static void startPrediction(LocalPlayer player) {
+        Long seed = EndCityDataStore.getWorldSeed();
+        if (seed != null) requestPrediction(player, seed, true);
+    }
 
-                                    if (!candidates.isEmpty()) {
-                                        EndCityPredictor.PredictedCity next = candidates.get(0);
-                                        EndCityDataStore.setTarget(next.blockX(), next.blockY(), next.blockZ(), next.hasShip());
-                                        emptyPredictionChecks = 0;
-                                        lastCheckedTargetX = next.blockX();
-                                        lastCheckedTargetZ = next.blockZ();
+    private static void requestPrediction(LocalPlayer player, long seed, boolean initial) {
+        long revision = EndCityDataStore.getSearchRevision();
+        double px = player.getX(), pz = player.getZ();
+        if (pendingRevision == revision) return;
+        if (emptyRevision == revision && Math.hypot(px - emptyX, pz - emptyZ) < 128.0
+                && EndCityDataStore.findNearestUnvisitedWithin(px, pz, 350.0, true) == null) return;
 
-                                        // Snap immediately if this prediction already matches a logged unvisited city
-                                        EndCityEntry matching = EndCityDataStore.findEntryNear(
-                                                next.blockX(), next.blockZ(), EndCityDataStore.DEDUP_RADIUS);
-                                        if (matching != null && !matching.visited()
-                                                && (!EndCityDataStore.isOnlyShips() || matching.hasShip())) {
-                                            EndCityDataStore.setEntryTarget(matching);
-                                        }
-
-                                        XaeroIntegration.removeEstimatedWaypoints();
-                                        for (EndCityPredictor.PredictedCity p : candidates) {
-                                            String name = p.hasShip() ? "End Ship (Est)" : "End City (Est)";
-                                            XaeroIntegration.addWaypoint(name, p.blockX(), p.blockY(), p.blockZ(), true, p.hasShip());
-                                        }
-
-                                        String shipLabel = I18n.get(next.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
-                                        currentPlayer.sendSystemMessage(Component.literal(I18n.get(
-                                                "endtracker.msg.next_target",
-                                                shipLabel,
-                                                next.blockX(), next.blockY(), next.blockZ(),
-                                                Math.round(next.distanceToPlayer())
-                                        )));
-                                    } else {
-                                        currentPlayer.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.none_nearby")));
-                                    }
-                                } finally {
-                                    isSearchingAsync.set(false);
-                                }
-                            });
-                        } else {
-                            isSearchingAsync.set(false);
+        Minecraft mc = Minecraft.getInstance();
+        boolean ships = EndCityDataStore.isOnlyShips();
+        pendingRevision = revision;
+        EndCityPredictor.findNearbyPredictionsAsync(seed, px, pz, 15, 3,
+                EndCityDataStore.getEntries(), ships, EndCityDataStore.getReachedCandidatesSnapshot())
+                .whenCompleteAsync((candidates, error) -> {
+                    if (pendingRevision == revision) pendingRevision = -1;
+                    if (mc.player != player || !EndCityDataStore.isContinuousSearch()
+                            || revision != EndCityDataStore.getSearchRevision() || EndCityDataStore.hasTarget()) return;
+                    if (error != null) {
+                        LOGGER.error("[EndTracker] Prediction failed", error);
+                        return;
+                    }
+                    // The player may have discovered or looted a city while the worker was running.
+                    List<EndCityPredictor.PredictedCity> fresh = candidates.stream()
+                            .filter(p -> !EndCityDataStore.isAlreadyLogged(p.blockX(), p.blockZ(), EndCityDataStore.DEDUP_RADIUS))
+                            .toList();
+                    EndCityEntry saved = EndCityDataStore.findNearestUnvisitedWithin(px, pz,
+                            fresh.isEmpty() ? 4800.0 : fresh.getFirst().distanceToPlayer(), true);
+                    XaeroIntegration.removeEstimatedWaypoints();
+                    if (saved != null) {
+                        EndCityDataStore.setEntryTarget(saved);
+                        String label = I18n.get(saved.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
+                        player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.start_saved_target",
+                                label, saved.x(), saved.y(), saved.z(), Math.round(saved.distanceHorizontalTo(px, pz)))));
+                        return;
+                    }
+                    if (fresh.isEmpty()) {
+                        if (candidates.isEmpty()) {
+                            emptyRevision = revision;
+                            emptyX = px;
+                            emptyZ = pz;
+                            player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.none_nearby")));
                         }
-                    })
-                    .exceptionally(t -> {
-                        isSearchingAsync.set(false);
-                        LOGGER.error("[EndTracker] Error during async search: {}", t.getMessage());
-                        return null;
-                    });
-        }
+                        return;
+                    }
+                    EndCityPredictor.PredictedCity next = fresh.getFirst();
+                    EndCityDataStore.setTarget(next.blockX(), next.blockY(), next.blockZ(), next.hasShip());
+                    emptyPredictionChecks = 0;
+                    lastCheckedTargetX = next.blockX();
+                    lastCheckedTargetZ = next.blockZ();
+                    for (EndCityPredictor.PredictedCity p : fresh) {
+                        String name = p.hasShip() ? "End Ship (Est)" : "End City (Est)";
+                        XaeroIntegration.addWaypoint(name, p.blockX(), p.blockY(), p.blockZ(), true, p.hasShip());
+                    }
+                    String label = I18n.get(next.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
+                    String xaero = XaeroIntegration.isXaeroAvailable() ? I18n.get("endtracker.label.xaero_active") : "";
+                    player.sendSystemMessage(Component.literal(I18n.get(
+                            initial ? "endtracker.msg.start_target_set" : "endtracker.msg.next_target",
+                            label, next.blockX(), next.blockY(), next.blockZ(), Math.round(next.distanceToPlayer()), xaero)));
+                    if (initial) {
+                        player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.start_auto_hint", getMarkLootedKeyLabel())));
+                    }
+                }, mc);
     }
 
     // =====================================================================
@@ -513,7 +523,7 @@ public final class ClientEndCityDetector {
             } else {
                 EndCityEntry near = EndCityDataStore.findEntryNear(
                         EndCityDataStore.getTargetX(), EndCityDataStore.getTargetZ(), EndCityDataStore.DEDUP_RADIUS);
-                if (near != null && !near.visited() && (!EndCityDataStore.isOnlyShips() || near.hasShip())) {
+                if (near != null && !near.visited() && !EndCityDataStore.isSkipped(near) && (!EndCityDataStore.isOnlyShips() || near.hasShip())) {
                     EndCityDataStore.setEntryTarget(near);
                     return;
                 }
@@ -632,9 +642,9 @@ public final class ClientEndCityDetector {
                     }
 
                     // Locate a characteristic block inside this matching section
-                    for (int ly = 0; ly < 16 && !foundInChunk; ly += 2) {
-                        for (int lx = 0; lx < 16 && !foundInChunk; lx += 2) {
-                            for (int lz = 0; lz < 16; lz += 2) {
+                    for (int ly = 0; ly < 16 && !foundInChunk; ly++) {
+                        for (int lx = 0; lx < 16 && !foundInChunk; lx++) {
+                            for (int lz = 0; lz < 16; lz++) {
                                 BlockState state = section.getBlockState(lx, ly, lz);
                                 if (isEndCityBlock(state)) {
                                     int targetX = (cx << 4) + lx;
@@ -647,7 +657,7 @@ public final class ClientEndCityDetector {
                                         java.util.Optional<EndCityPredictor.ValidationResult> val =
                                                 EndCityPredictor.findValidationNearBlock(endLevel, worldSeed, targetX, targetZ);
                                         if (val.isPresent()) {
-                                            hasShip = val.get().hasShip();
+                                            hasShip = hasShip || val.get().hasShip();
                                             targetX = val.get().cityPos().getX();
                                             targetY = Math.max(val.get().cityPos().getY(), targetY);
                                             targetZ = val.get().cityPos().getZ();
@@ -689,7 +699,7 @@ public final class ClientEndCityDetector {
                                                 && (!EndCityDataStore.isOnlyShips() || hasShip)
                                                 && (!EndCityDataStore.hasTarget() || EndCityDataStore.isTargetRoute())) {
                                             EndCityEntry created = EndCityDataStore.findEntryNear(targetX, targetZ, 24.0);
-                                            if (created != null && !created.visited()) {
+                                            if (created != null && !created.visited() && !EndCityDataStore.isSkipped(created)) {
                                                 EndCityDataStore.setEntryTarget(created);
                                                 XaeroIntegration.removeRouteWaypoints();
                                             }
