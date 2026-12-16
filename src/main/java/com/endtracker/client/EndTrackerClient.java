@@ -25,14 +25,8 @@ public class EndTrackerClient implements ClientModInitializer {
     public static final String MOD_ID = "endtracker";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-    public static final KeyMapping TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping(
-                    "key.endtracker.toggle_hud",
-                    InputConstants.Type.KEYBOARD,
-                    InputConstants.KEY_H,
-                    KeyMapping.Category.MISC
-            )
-    );
+    public static KeyMapping TOGGLE_HUD_KEY;
+    public static KeyMapping MARK_LOOTED_KEY;
 
     private static ClientLevel lastLevel = null;
     private static int worldCheckCounter = 0;
@@ -40,6 +34,23 @@ public class EndTrackerClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 26.3...");
+
+        TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping(
+                        "key.endtracker.toggle_hud",
+                        InputConstants.Type.KEYBOARD,
+                        InputConstants.KEY_H,
+                        KeyMapping.Category.MISC
+                )
+        );
+        MARK_LOOTED_KEY = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping(
+                        "key.endtracker.mark_looted",
+                        InputConstants.Type.KEYBOARD,
+                        InputConstants.KEY_K,
+                        KeyMapping.Category.MISC
+                )
+        );
 
         // 1. Load persisted local JSON
         EndCityDataStore.load();
@@ -50,7 +61,7 @@ public class EndTrackerClient implements ClientModInitializer {
             LOGGER.info("[EndTracker] Client commands registered.");
         });
 
-        // 3. Register HUD element after CHAT (HudMixin wraps CHAT unconditionally every frame)
+        // 3. Register HUD element after CHAT
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
@@ -59,24 +70,86 @@ public class EndTrackerClient implements ClientModInitializer {
 
         // 4. Register client tick callback for world sync, keybinds, and detection
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // Immediately synchronize per-world data on join, disconnect, or dimension change
             if (client.level != lastLevel || ++worldCheckCounter >= 40) {
                 lastLevel = client.level;
                 worldCheckCounter = 0;
                 EndCityDataStore.checkWorldChange();
-                // Sync singleplayer seed promptly so standby HUD displays accurate seed status
-                if (client.level != null && client.hasSingleplayerServer()) {
-                    EndCityDataStore.getWorldSeed();
-                }
             }
 
             while (TOGGLE_HUD_KEY.consumeClick()) {
                 EndTrackerHud.toggleHud();
             }
 
+            while (MARK_LOOTED_KEY.consumeClick()) {
+                if (client.player != null) {
+                    ClientEndCityDetector.confirmManualLoot(client.player);
+                }
+            }
+
             ClientEndCityDetector.onClientTick(client);
         });
 
         LOGGER.info("[EndTracker] Client initialization complete.");
+    }
+
+    public static String getEnglishKeyLabel(KeyMapping mapping, String fallback) {
+        if (mapping == null) return fallback;
+        try {
+            return formatKeySaveString(mapping.saveString(), fallback);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    public static String formatKeySaveString(String saveStr, String fallback) {
+        if (saveStr == null || saveStr.isBlank()) return fallback;
+        if ("key.keyboard.unknown".equals(saveStr)) return "-";
+        if (saveStr.startsWith("key.keyboard.")) {
+            String raw = saveStr.substring("key.keyboard.".length());
+            return switch (raw) {
+                case "space" -> "Space";
+                case "left.shift" -> "LShift";
+                case "right.shift" -> "RShift";
+                case "left.control" -> "LCtrl";
+                case "right.control" -> "RCtrl";
+                case "left.alt" -> "LAlt";
+                case "right.alt" -> "RAlt";
+                case "tab" -> "Tab";
+                case "enter" -> "Enter";
+                case "backspace" -> "Backspace";
+                case "caps.lock" -> "Caps";
+                case "escape" -> "Esc";
+                case "grave.accent" -> "`";
+                case "minus" -> "-";
+                case "equal" -> "=";
+                case "left.bracket" -> "[";
+                case "right.bracket" -> "]";
+                case "backslash" -> "\\";
+                case "semicolon" -> ";";
+                case "apostrophe" -> "'";
+                case "comma" -> ",";
+                case "period" -> ".";
+                case "slash" -> "/";
+                default -> {
+                    if (raw.startsWith("keypad.")) {
+                        yield "Num " + raw.substring("keypad.".length()).toUpperCase(java.util.Locale.ROOT);
+                    }
+                    if (raw.length() == 1 || (raw.startsWith("f") && raw.length() <= 3)) {
+                        yield raw.toUpperCase(java.util.Locale.ROOT);
+                    }
+                    yield Character.toUpperCase(raw.charAt(0)) + raw.substring(1).replace('.', ' ');
+                }
+            };
+        }
+        if (saveStr.startsWith("key.mouse.")) {
+            String raw = saveStr.substring("key.mouse.".length());
+            return switch (raw) {
+                case "left" -> "LMB";
+                case "right" -> "RMB";
+                case "middle" -> "MMB";
+                default -> "Mouse " + raw;
+            };
+        }
+        return fallback;
     }
 }

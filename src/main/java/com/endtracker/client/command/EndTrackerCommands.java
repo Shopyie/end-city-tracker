@@ -1,5 +1,6 @@
 package com.endtracker.client.command;
 
+import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
 import com.endtracker.client.detection.ClientEndCityDetector;
@@ -23,13 +24,14 @@ import net.minecraft.network.chat.Style;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Clean, user-friendly client-side commands for EndTracker.
  *
- * <p>Exposes a single minimal command tree under {@code /et} (with {@code /endtracker} as full alias):
- * {@code start}, {@code stop}, {@code skip}, {@code ships}, {@code seed}, {@code list}, {@code hud}, {@code clear}.
- * Running {@code /et} opens an interactive clickable control panel right in chat.</p>
+ * <p>Exposes {@code /et} (and {@code /endtracker}):
+ * {@code start}, {@code stop}, {@code skip}, {@code done}, {@code route}, {@code ships},
+ * {@code seed}, {@code list}, {@code hud}, {@code clear}, {@code help}.</p>
  */
 public final class EndTrackerCommands {
 
@@ -51,12 +53,26 @@ public final class EndTrackerCommands {
                         .executes(EndTrackerCommands::executeStop))
                 .then(ClientCommands.literal("skip")
                         .executes(EndTrackerCommands::executeSkip))
+                .then(ClientCommands.literal("done")
+                        .executes(EndTrackerCommands::executeDone))
+                .then(ClientCommands.literal("route")
+                        .executes(EndTrackerCommands::executeToggleRoute)
+                        .then(ClientCommands.literal("on").executes(ctx -> executeSetRoute(ctx, true)))
+                        .then(ClientCommands.literal("off").executes(ctx -> executeSetRoute(ctx, false)))
+                        .then(ClientCommands.literal("radar").executes(EndTrackerCommands::executeToggleRadar))
+                        .then(ClientCommands.literal("clear").executes(EndTrackerCommands::executeClearRoute)))
                 .then(ClientCommands.literal("ships")
                         .executes(EndTrackerCommands::executeToggleShips)
                         .then(ClientCommands.literal("on").executes(ctx -> executeSetShips(ctx, true)))
                         .then(ClientCommands.literal("off").executes(ctx -> executeSetShips(ctx, false))))
                 .then(ClientCommands.literal("seed")
-                        .executes(EndTrackerCommands::executeGetSeed)
+                        .executes(EndTrackerCommands::executeSeedCommand)
+                        .then(ClientCommands.literal("on")
+                                .executes(EndTrackerCommands::executeSeedCommand))
+                        .then(ClientCommands.literal("off")
+                                .executes(EndTrackerCommands::executeDisableSeed))
+                        .then(ClientCommands.literal("clear")
+                                .executes(EndTrackerCommands::executeDisableSeed))
                         .then(ClientCommands.argument("value", StringArgumentType.greedyString())
                                 .executes(EndTrackerCommands::executeSetSeed)))
                 .then(ClientCommands.literal("list")
@@ -81,22 +97,38 @@ public final class EndTrackerCommands {
         Long seed = EndCityDataStore.getWorldSeed();
         boolean onlyShips = EndCityDataStore.isOnlyShips();
         boolean hudOn = EndCityDataStore.isHudEnabled();
-        boolean active = EndCityDataStore.isContinuousSearch() || EndCityDataStore.hasTarget();
+        boolean active = EndCityDataStore.isContinuousSearch()
+                || EndCityDataStore.isSeedlessRouting()
+                || EndCityDataStore.hasTarget();
 
         String seedStatus = I18n.get(seed != null ? "endtracker.msg.status_seed_ok" : "endtracker.msg.status_seed_none");
         String filterStatus = I18n.get(onlyShips ? "endtracker.msg.status_ships_only" : "endtracker.msg.status_all_cities");
         String hudStatus = I18n.get(hudOn ? "endtracker.msg.status_on" : "endtracker.msg.status_off");
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.menu_header")));
-        context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.menu_status", seedStatus, filterStatus, hudStatus)));
+
+        MutableComponent statusMsg = Component.literal(I18n.get("endtracker.msg.menu_status", seedStatus, filterStatus, hudStatus));
+        Minecraft mc = Minecraft.getInstance();
+        if (seed != null) {
+            statusMsg.append(Component.literal(" "))
+                     .append(actionButton("endtracker.msg.btn_seed_off", "endtracker.msg.hover_seed_off", "/et seed off"));
+        } else if (mc != null && mc.hasSingleplayerServer()) {
+            statusMsg.append(Component.literal(" "))
+                     .append(actionButton("endtracker.msg.btn_seed_on", "endtracker.msg.hover_seed_on", "/et seed"));
+        }
+        context.getSource().sendFeedback(statusMsg);
 
         MutableComponent buttons = Component.empty();
         if (active) {
             buttons.append(actionButton("endtracker.msg.btn_stop", "endtracker.msg.hover_stop", "/et stop"))
                    .append(Component.literal(" "))
+                   .append(actionButton("endtracker.msg.btn_done", "endtracker.msg.hover_done", "/et done"))
+                   .append(Component.literal(" "))
                    .append(actionButton("endtracker.msg.btn_skip", "endtracker.msg.hover_skip", "/et skip"));
         } else {
-            buttons.append(actionButton("endtracker.msg.btn_start", "endtracker.msg.hover_start", "/et start"));
+            buttons.append(actionButton("endtracker.msg.btn_start", "endtracker.msg.hover_start", "/et start"))
+                   .append(Component.literal(" "))
+                   .append(actionButton("endtracker.msg.btn_route", "endtracker.msg.hover_route", "/et route"));
         }
         buttons.append(Component.literal(" "))
                .append(actionButton("endtracker.msg.btn_ships", "endtracker.msg.hover_ships", "/et ships"))
@@ -120,23 +152,11 @@ public final class EndTrackerCommands {
 
         Long seed = EndCityDataStore.getWorldSeed();
         if (seed == null) {
-            // Smart fallback when server seed is unknown: navigate to nearest unvisited discovered city if available
-            EndCityEntry nearest = EndCityDataStore.findNearestUnvisited(player.getX(), player.getY(), player.getZ());
-            if (nearest != null) {
-                int dist = (int) Math.round(nearest.distanceHorizontalTo(player.getX(), player.getZ()));
-                EndCityDataStore.setTarget(nearest.x(), nearest.y(), nearest.z(), nearest.hasShip());
-                String label = I18n.get(nearest.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
-                context.getSource().sendFeedback(Component.literal(I18n.get(
-                        "endtracker.msg.start_saved_target",
-                        label, nearest.x(), nearest.y(), nearest.z(), dist
-                )));
-                return 1;
-            }
-
-            context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.start_no_seed")));
-            return 0;
+            return startSeedlessRouting(context.getSource(), player);
         }
 
+        EndCityDataStore.setSeedlessRouting(false);
+        XaeroIntegration.removeRouteWaypoints();
         EndCityDataStore.setContinuousSearch(true);
 
         double px = player.getX();
@@ -174,6 +194,13 @@ public final class EndTrackerCommands {
                             EndCityPredictor.PredictedCity closest = predictions.get(0);
                             EndCityDataStore.setTarget(closest.blockX(), closest.blockY(), closest.blockZ(), closest.hasShip());
 
+                            EndCityEntry matching = EndCityDataStore.findEntryNear(
+                                    closest.blockX(), closest.blockZ(), EndCityDataStore.DEDUP_RADIUS);
+                            if (matching != null && !matching.visited()
+                                    && (!onlyShipsSnapshot || matching.hasShip())) {
+                                EndCityDataStore.setEntryTarget(matching);
+                            }
+
                             String label = I18n.get(closest.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
                             String xaeroTag = XaeroIntegration.isXaeroAvailable() ? I18n.get("endtracker.label.xaero_active") : "";
                             curPlayer.sendSystemMessage(Component.literal(I18n.get(
@@ -181,7 +208,10 @@ public final class EndTrackerCommands {
                                     label, closest.blockX(), closest.blockY(), closest.blockZ(),
                                     Math.round(closest.distanceToPlayer()), xaeroTag
                             )));
-                            curPlayer.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.start_auto_hint")));
+                            curPlayer.sendSystemMessage(Component.literal(I18n.get(
+                                    "endtracker.msg.start_auto_hint",
+                                    EndTrackerClient.getEnglishKeyLabel(EndTrackerClient.MARK_LOOTED_KEY, "K")
+                            )));
                         });
                     }
                 });
@@ -189,10 +219,30 @@ public final class EndTrackerCommands {
         return 1;
     }
 
+    private static int startSeedlessRouting(FabricClientCommandSource source, LocalPlayer player) {
+        if (!EndCityDataStore.isHudEnabled()) {
+            EndCityDataStore.setHudEnabled(true);
+        }
+        EndCityDataStore.setContinuousSearch(false);
+        XaeroIntegration.removeEstimatedWaypoints();
+        EndCityDataStore.setSeedlessRouting(true);
+
+        if (source != null) {
+            source.sendFeedback(Component.literal(I18n.get("endtracker.msg.route_started")));
+        } else {
+            player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.route_started")));
+        }
+
+        ClientEndCityDetector.triggerSeedlessRoutingNow(player);
+        return 1;
+    }
+
     private static int executeStop(CommandContext<FabricClientCommandSource> context) {
         EndCityDataStore.setContinuousSearch(false);
+        EndCityDataStore.setSeedlessRouting(false);
         EndCityDataStore.clearTarget();
         XaeroIntegration.removeEstimatedWaypoints();
+        XaeroIntegration.removeRouteWaypoints();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.stopped")));
         return 1;
@@ -210,17 +260,36 @@ public final class EndTrackerCommands {
         int tx = EndCityDataStore.getTargetX();
         int tz = EndCityDataStore.getTargetZ();
 
-        // Exclude this candidate from prediction & mark any matching saved city visited
+        if (EndCityDataStore.isTargetRoute()) {
+            EndCityDataStore.markRouteNodeSkipped(tx, tz);
+            XaeroIntegration.removeRouteWaypoints();
+            EndCityDataStore.clearTarget();
+            context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.skipped")));
+            EndCityDataStore.setSeedlessRouting(true);
+            ClientEndCityDetector.triggerSeedlessRoutingNow(player);
+            return 1;
+        }
+
         EndCityDataStore.markCandidateReached(tx, tz);
-        for (EndCityEntry entry : EndCityDataStore.getEntries()) {
-            if (!entry.visited() && entry.distanceHorizontalTo(tx, tz) < EndCityDataStore.DEDUP_RADIUS) {
-                EndCityDataStore.markVisited(entry.id());
+        UUID entryId = EndCityDataStore.getTargetEntryId();
+        if (entryId != null) {
+            EndCityDataStore.markVisited(entryId);
+        } else {
+            for (EndCityEntry entry : EndCityDataStore.getEntries()) {
+                if (!entry.visited() && entry.distanceHorizontalTo(tx, tz) < EndCityDataStore.DEDUP_RADIUS) {
+                    EndCityDataStore.markVisited(entry.id());
+                }
             }
         }
         XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, 140.0);
         EndCityDataStore.clearTarget();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.skipped")));
+
+        if (EndCityDataStore.isSeedlessRouting()) {
+            ClientEndCityDetector.triggerSeedlessRoutingNow(player);
+            return 1;
+        }
 
         Long seed = EndCityDataStore.getWorldSeed();
         if (seed != null) {
@@ -230,7 +299,7 @@ public final class EndTrackerCommands {
             EndCityEntry nextSaved = EndCityDataStore.findNearestUnvisited(player.getX(), player.getY(), player.getZ());
             if (nextSaved != null) {
                 int dist = (int) Math.round(nextSaved.distanceHorizontalTo(player.getX(), player.getZ()));
-                EndCityDataStore.setTarget(nextSaved.x(), nextSaved.y(), nextSaved.z(), nextSaved.hasShip());
+                EndCityDataStore.setEntryTarget(nextSaved);
                 String label = I18n.get(nextSaved.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
                 context.getSource().sendFeedback(Component.literal(I18n.get(
                         "endtracker.msg.start_saved_target",
@@ -244,6 +313,53 @@ public final class EndTrackerCommands {
         return 1;
     }
 
+    private static int executeDone(CommandContext<FabricClientCommandSource> context) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return 0;
+        return ClientEndCityDetector.confirmManualLoot(player) ? 1 : 0;
+    }
+
+    private static int executeToggleRoute(CommandContext<FabricClientCommandSource> context) {
+        return executeSetRoute(context, !EndCityDataStore.isSeedlessRouting());
+    }
+
+    private static int executeSetRoute(CommandContext<FabricClientCommandSource> context, boolean enable) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return 0;
+
+        if (enable) {
+            return startSeedlessRouting(context.getSource(), player);
+        }
+
+        EndCityDataStore.setSeedlessRouting(false);
+        if (EndCityDataStore.isTargetRoute()) {
+            EndCityDataStore.clearTarget();
+        }
+        XaeroIntegration.removeRouteWaypoints();
+        context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.route_stopped")));
+        return 1;
+    }
+
+    private static int executeToggleRadar(CommandContext<FabricClientCommandSource> context) {
+        EndCityDataStore.RadarMode next = EndCityDataStore.toggleRadarMode();
+        String modeNameKey = switch (next) {
+            case AUTO -> "endtracker.msg.radar_mode_auto";
+            case ON -> "endtracker.msg.radar_mode_on";
+            case OFF -> "endtracker.msg.radar_mode_off";
+        };
+        context.getSource().sendFeedback(Component.literal(I18n.get(
+                "endtracker.msg.radar_mode", I18n.get(modeNameKey)
+        )));
+        return 1;
+    }
+
+    private static int executeClearRoute(CommandContext<FabricClientCommandSource> context) {
+        EndCityDataStore.clearExploredCells();
+        XaeroIntegration.removeRouteWaypoints();
+        context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.route_cleared")));
+        return 1;
+    }
+
     private static int executeToggleShips(CommandContext<FabricClientCommandSource> context) {
         return executeSetShips(context, !EndCityDataStore.isOnlyShips());
     }
@@ -254,27 +370,59 @@ public final class EndTrackerCommands {
                 enable ? "endtracker.msg.ships_on" : "endtracker.msg.ships_off"
         )));
 
-        if (enable && EndCityDataStore.hasTarget() && !EndCityDataStore.isTargetShip()) {
+        if (enable && EndCityDataStore.hasTarget() && !EndCityDataStore.isTargetRoute() && !EndCityDataStore.isTargetShip()) {
             EndCityDataStore.clearTarget();
+            LocalPlayer player = Minecraft.getInstance().player;
             if (EndCityDataStore.isContinuousSearch()) {
-                ClientEndCityDetector.triggerContinuousSearchNow(Minecraft.getInstance().player);
+                ClientEndCityDetector.triggerContinuousSearchNow(player);
+            } else if (EndCityDataStore.isSeedlessRouting()) {
+                ClientEndCityDetector.triggerSeedlessRoutingNow(player);
             }
         }
         return 1;
     }
 
-    private static int executeGetSeed(CommandContext<FabricClientCommandSource> context) {
-        Long seed = EndCityDataStore.getWorldSeed();
-        if (seed == null) {
+    private static int executeSeedCommand(CommandContext<FabricClientCommandSource> context) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean isSp = mc != null && mc.hasSingleplayerServer();
+        Long current = EndCityDataStore.getWorldSeed();
+        if (current == null) {
+            if (isSp) {
+                Long synced = EndCityDataStore.syncSingleplayerSeed();
+                if (synced != null) {
+                    MutableComponent msg = Component.literal(I18n.get("endtracker.msg.seed_loaded_sp", synced))
+                            .append(Component.literal(" "))
+                            .append(actionButton("endtracker.msg.btn_seed_off", "endtracker.msg.hover_seed_off", "/et seed off"));
+                    context.getSource().sendFeedback(msg);
+                    return 1;
+                }
+            }
             context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.seed_none")));
-        } else {
-            context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.seed_current", seed)));
+            return 1;
         }
+
+        MutableComponent msg = Component.literal(I18n.get("endtracker.msg.seed_current", current))
+                .append(Component.literal(" "))
+                .append(actionButton("endtracker.msg.btn_seed_off", "endtracker.msg.hover_seed_off", "/et seed off"));
+        context.getSource().sendFeedback(msg);
+        return 1;
+    }
+
+    private static int executeDisableSeed(CommandContext<FabricClientCommandSource> context) {
+        EndCityDataStore.clearWorldSeed();
+        context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.seed_disabled")));
         return 1;
     }
 
     private static int executeSetSeed(CommandContext<FabricClientCommandSource> context) {
         String input = StringArgumentType.getString(context, "value").trim();
+        if (input.equalsIgnoreCase("off") || input.equalsIgnoreCase("clear") || input.equalsIgnoreCase("disable")) {
+            return executeDisableSeed(context);
+        }
+        if (input.equalsIgnoreCase("on") || input.equalsIgnoreCase("auto")) {
+            return executeSeedCommand(context);
+        }
+
         long parsedSeed;
         try {
             parsedSeed = Long.parseLong(input);
@@ -321,6 +469,7 @@ public final class EndTrackerCommands {
         int count = EndCityDataStore.getEntries().size();
         EndCityDataStore.clearAll();
         XaeroIntegration.removeEstimatedWaypoints();
+        XaeroIntegration.removeRouteWaypoints();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.cleared", count)));
         return 1;

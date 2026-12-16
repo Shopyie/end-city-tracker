@@ -19,10 +19,8 @@ import java.util.concurrent.Executors;
 /**
  * Universal integration with Xaero's Minimap &amp; Xaero's World Map.
  *
- * <p>Uses live in-memory injection when in The End (and delegates saving to Xaero's
- * own {@code MinimapWorldManagerIO}), with a serialized background disk fallback when
- * in-memory injection or saving is unavailable. Strictly client-side with zero hard
- * compile-time dependencies on Xaero.</p>
+ * <p>Supports color-coded waypoints for End Ships, regular End Cities,
+ * looted markers, predicted targets, and seedless corridor route targets.</p>
  */
 public final class XaeroIntegration {
 
@@ -36,14 +34,25 @@ public final class XaeroIntegration {
     });
 
     // Xaero Color Indices (0-15 standard palette):
-    // 5 = Magenta/Purple (confirmed End City without ship)
-    // 3 = Aqua/Cyan (predicted End City candidate without ship)
-    // 6 = Gold (confirmed End Ship with Elytra)
-    // 14 = Bright Yellow (predicted End Ship candidate with Elytra)
-    public static final int COLOR_CONFIRMED      = 5;
+    // 3  = Aqua/Cyan (predicted End City candidate)
+    // 5  = Magenta/Purple (confirmed End City without ship)
+    // 6  = Gold (confirmed End Ship with Elytra)
+    // 7  = Gray (looted End City / End Ship)
+    // 11 = Bright Aqua/Cyan (seedless corridor route node)
+    // 14 = Bright Yellow (predicted End Ship candidate)
+    public static final int COLOR_LOOTED         = 7;
     public static final int COLOR_PREDICTED      = 3;
+    public static final int COLOR_CONFIRMED      = 5;
     public static final int COLOR_CONFIRMED_SHIP = 6;
+    public static final int COLOR_ROUTE          = 11;
     public static final int COLOR_PREDICTED_SHIP = 14;
+
+    private enum RemoveFilter {
+        ESTIMATED_ONLY,
+        ESTIMATED_AND_CITY,
+        ALL_CITY_MARKERS,
+        ROUTE_ONLY
+    }
 
     private static volatile Boolean xaeroPresent = null;
 
@@ -103,15 +112,78 @@ public final class XaeroIntegration {
             color = predicted ? COLOR_PREDICTED : COLOR_CONFIRMED;
         }
 
-        // Clean obsolete nearby waypoints BEFORE adding confirmed waypoint
         if (!predicted) {
-            removeNearbyWaypoints(x, z, 140.0, hasShip);
+            removeMatchingWaypoints(x, z, 125.0, RemoveFilter.ALL_CITY_MARKERS);
         }
 
-        // Snapshot active world names on main thread before any background I/O
+        return injectAndPersistWaypoint(name, symbol, x, y, z, color);
+    }
+
+    /**
+     * Converts any active waypoint near (x, z) to a muted Gray Looted marker ([S] / [E]).
+     */
+    public static boolean markWaypointLooted(int x, int y, int z, boolean hasShip) {
+        if (!isXaeroAvailable()) return false;
+        removeMatchingWaypoints(x, z, 125.0, RemoveFilter.ALL_CITY_MARKERS);
+        String name = hasShip ? "End Ship (Looted)" : "End City (Looted)";
+        String symbol = hasShip ? "S" : "E";
+        return injectAndPersistWaypoint(name, symbol, x, y, z, COLOR_LOOTED);
+    }
+
+    /**
+     * Replaces the current seedless corridor route waypoint with a bright cyan [→] marker.
+     */
+    public static boolean setRouteWaypoint(int x, int y, int z) {
+        if (!isXaeroAvailable()) return false;
+        removeRouteWaypoints();
+        return injectAndPersistWaypoint("Route (Unexplored)", "→", x, y, z, COLOR_ROUTE);
+    }
+
+    /**
+     * Removes all seedless corridor route waypoints.
+     */
+    public static void removeRouteWaypoints() {
+        if (!isXaeroAvailable()) return;
+        removeMatchingWaypoints(-1, -1, -1, RemoveFilter.ROUTE_ONLY);
+    }
+
+    /**
+     * Removes all estimated candidate waypoints ("End City (Est)" / "End Ship (Est)" / "?" / "★").
+     */
+    public static void removeEstimatedWaypoints() {
+        if (!isXaeroAvailable()) return;
+        removeMatchingWaypoints(-1, -1, -1, RemoveFilter.ESTIMATED_ONLY);
+    }
+
+    /**
+     * Removes estimated candidate waypoints near a confirmed End City.
+     */
+    public static void removeNearbyEstimatedWaypoint(int x, int z, double radius) {
+        removeNearbyWaypoints(x, z, radius, false);
+    }
+
+    /**
+     * Removes nearby estimated waypoints, and optionally obsolete "End City" [E] markers
+     * when upgrading a location to a confirmed End Ship [S].
+     */
+    public static void removeNearbyWaypoints(int x, int z, double radius, boolean includeConfirmedCity) {
+        if (!isXaeroAvailable()) return;
+        removeMatchingWaypoints(x, z, radius,
+                includeConfirmedCity ? RemoveFilter.ESTIMATED_AND_CITY : RemoveFilter.ESTIMATED_ONLY);
+    }
+
+    private static void removeMatchingWaypoints(int x, int z, double radius, RemoveFilter filter) {
+        Set<String> activeWorldNames = getActiveWorldNames();
+        boolean savedInMem = isPlayerInEnd() && removeMatchingInMemory(x, z, radius, filter);
+        if (!savedInMem) {
+            DISK_IO_EXECUTOR.submit(() -> removeMatchingFromDisk(activeWorldNames, x, z, radius, filter));
+        }
+    }
+
+    private static boolean injectAndPersistWaypoint(String name, String symbol, int x, int y, int z, int color) {
         Set<String> activeWorldNames = getActiveWorldNames();
 
-        // 1. Live In-Memory injection ONLY when in The End (never pollute Overworld/Nether waypoint sets!)
+        // 1. Live In-Memory injection ONLY when in The End (never pollute Overworld/Nether waypoint sets)
         MemoryResult memResult = isPlayerInEnd()
                 ? addWaypointInMemory(name, symbol, x, y, z, color)
                 : new MemoryResult(false, false);
@@ -128,39 +200,7 @@ public final class XaeroIntegration {
         return true;
     }
 
-    /**
-     * Removes all estimated candidate waypoints ("End City (Est)" / "End Ship (Est)" / "?" / "★").
-     */
-    public static void removeEstimatedWaypoints() {
-        if (!isXaeroAvailable()) return;
-        Set<String> activeWorldNames = getActiveWorldNames();
-        boolean savedInMem = isPlayerInEnd() && removeMatchingInMemory(-1, -1, -1, false);
-        if (!savedInMem) {
-            DISK_IO_EXECUTOR.submit(() -> removeMatchingFromDisk(activeWorldNames, -1, -1, -1, false));
-        }
-    }
-
-    /**
-     * Removes estimated candidate waypoints near a confirmed End City.
-     */
-    public static void removeNearbyEstimatedWaypoint(int x, int z, double radius) {
-        removeNearbyWaypoints(x, z, radius, false);
-    }
-
-    /**
-     * Removes nearby estimated waypoints, and optionally obsolete "End City" [E] markers
-     * when upgrading a location to a confirmed End Ship [S].
-     */
-    public static void removeNearbyWaypoints(int x, int z, double radius, boolean includeConfirmedCity) {
-        if (!isXaeroAvailable()) return;
-        Set<String> activeWorldNames = getActiveWorldNames();
-        boolean savedInMem = isPlayerInEnd() && removeMatchingInMemory(x, z, radius, includeConfirmedCity);
-        if (!savedInMem) {
-            DISK_IO_EXECUTOR.submit(() -> removeMatchingFromDisk(activeWorldNames, x, z, radius, includeConfirmedCity));
-        }
-    }
-
-    private static boolean removeMatchingInMemory(int cx, int cz, double radius, boolean includeConfirmedCity) {
+    private static boolean removeMatchingInMemory(int cx, int cz, double radius, RemoveFilter filter) {
         try {
             Class<?> sessionClass = Class.forName("xaero.common.XaeroMinimapSession");
             LocalPlayer player = Minecraft.getInstance().player;
@@ -205,7 +245,7 @@ public final class XaeroIntegration {
                         int wx = (int) w.getClass().getMethod("getX").invoke(w);
                         int wz = (int) w.getClass().getMethod("getZ").invoke(w);
 
-                        if (shouldRemoveWaypoint(name, initials, includeConfirmedCity)) {
+                        if (shouldRemoveWaypoint(name, initials, filter)) {
                             if (radius < 0) {
                                 toRemove.add(w);
                             } else {
@@ -227,10 +267,10 @@ public final class XaeroIntegration {
                         } catch (Throwable ignored) {}
                     }
                     boolean saved = saveCurrentWorld(minimapSession, currentWorld);
-                    LOGGER.info("[EndTracker-Xaero] Removed {} temporary/obsolete waypoints in-memory.", toRemove.size());
+                    LOGGER.info("[EndTracker-Xaero] Removed {} waypoints ({}) in-memory.", toRemove.size(), filter);
                     return saved;
                 }
-                return true; // Nothing to remove, in-memory state already matches disk
+                return true;
             }
         } catch (Throwable t) {
             LOGGER.debug("[EndTracker-Xaero] Error removing waypoints in-memory: {}", t.getMessage());
@@ -238,13 +278,19 @@ public final class XaeroIntegration {
         return false;
     }
 
-    private static boolean shouldRemoveWaypoint(String name, String initials, boolean includeConfirmedCity) {
+    private static boolean shouldRemoveWaypoint(String name, String initials, RemoveFilter filter) {
         boolean isEst = (name != null && name.contains("(Est)")) || "?".equals(initials) || "★".equals(initials);
-        if (isEst) return true;
-        if (includeConfirmedCity) {
-            return "End City".equals(name) || "E".equals(initials);
-        }
-        return false;
+        boolean isRoute = "Route (Unexplored)".equals(name) || "→".equals(initials);
+        boolean isConfirmedCity = "End City".equals(name) || "E".equals(initials);
+        boolean isConfirmedShip = "End Ship".equals(name) || "S".equals(initials);
+        boolean isLooted = "End Ship (Looted)".equals(name) || "End City (Looted)".equals(name) || "✓".equals(initials);
+
+        return switch (filter) {
+            case ESTIMATED_ONLY -> isEst;
+            case ESTIMATED_AND_CITY -> isEst || isConfirmedCity;
+            case ALL_CITY_MARKERS -> isEst || isConfirmedCity || isConfirmedShip || isLooted;
+            case ROUTE_ONLY -> isRoute;
+        };
     }
 
     private static boolean saveCurrentWorld(Object minimapSession, Object currentWorld) {
@@ -259,7 +305,7 @@ public final class XaeroIntegration {
         return false;
     }
 
-    private static void removeMatchingFromDisk(Set<String> activeWorldNames, int cx, int cz, double radius, boolean includeConfirmedCity) {
+    private static void removeMatchingFromDisk(Set<String> activeWorldNames, int cx, int cz, double radius, RemoveFilter filter) {
         Path gameDir = FabricLoader.getInstance().getGameDir();
         List<Path> baseDirs = List.of(
                 gameDir.resolve("xaero").resolve("minimap"),
@@ -297,7 +343,7 @@ public final class XaeroIntegration {
                                     if (parts.length >= 6) {
                                         String name = parts[1];
                                         String initials = parts[2];
-                                        if (shouldRemoveWaypoint(name, initials, includeConfirmedCity)) {
+                                        if (shouldRemoveWaypoint(name, initials, filter)) {
                                             if (radius < 0) {
                                                 changed = true;
                                                 continue;
@@ -407,7 +453,7 @@ public final class XaeroIntegration {
                         int exZ = (int) existing.getClass().getMethod("getZ").invoke(existing);
                         if (Math.abs(exX - x) <= 4 && Math.abs(exZ - z) <= 4
                                 && Objects.equals(exName, name) && Objects.equals(exSym, symbol)) {
-                            return new MemoryResult(true, true); // Already present
+                            return new MemoryResult(true, true);
                         }
                     }
                 }
@@ -578,7 +624,6 @@ public final class XaeroIntegration {
     private static Set<String> getActiveWorldNames() {
         Set<String> names = new LinkedHashSet<>();
 
-        // First ask Xaero's active MinimapSession directly for its exact root directory name
         try {
             Class<?> sessionClass = Class.forName("xaero.common.XaeroMinimapSession");
             LocalPlayer player = Minecraft.getInstance().player;
