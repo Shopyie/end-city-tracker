@@ -2,7 +2,7 @@ package com.endtracker.client.config;
 
 import com.endtracker.client.integration.XaeroIntegration;
 import com.google.gson.*;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
@@ -152,8 +152,7 @@ public final class EndCityDataStore {
     }
 
     private static Path getDataPath(String worldKey) {
-        return FabricLoader.getInstance()
-                .getConfigDir()
+        return FMLPaths.CONFIGDIR.get()
                 .resolve("endtracker")
                 .resolve("worlds")
                 .resolve(worldKey + ".json");

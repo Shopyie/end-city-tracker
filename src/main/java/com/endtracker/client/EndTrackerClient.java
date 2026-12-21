@@ -5,22 +5,27 @@ import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.detection.ClientEndCityDetector;
 import com.endtracker.client.render.EndTrackerHud;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
+import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Main entry point for the EndTracker client-side mod in Minecraft 26.4.
+ * Main entry point for the EndTracker client-side NeoForge mod in Minecraft 26.4.
  */
-public class EndTrackerClient implements ClientModInitializer {
+@Mod(value = EndTrackerClient.MOD_ID, dist = Dist.CLIENT)
+public class EndTrackerClient {
 
     public static final String MOD_ID = "endtracker";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
@@ -31,65 +36,79 @@ public class EndTrackerClient implements ClientModInitializer {
     private static ClientLevel lastLevel = null;
     private static int worldCheckCounter = 0;
 
-    @Override
-    public void onInitializeClient() {
-        LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 26.4...");
-
-        TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping(
-                        "key.endtracker.toggle_hud",
-                        InputConstants.Type.KEYBOARD,
-                        InputConstants.KEY_H,
-                        KeyMapping.Category.MISC
-                )
-        );
-        MARK_LOOTED_KEY = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping(
-                        "key.endtracker.mark_looted",
-                        InputConstants.Type.KEYBOARD,
-                        InputConstants.KEY_K,
-                        KeyMapping.Category.MISC
-                )
-        );
+    public EndTrackerClient(IEventBus modEventBus) {
+        LOGGER.info("[EndTracker] Initializing client-side End City Tracker (NeoForge) for Minecraft 26.4...");
 
         // 1. Load persisted local JSON
         EndCityDataStore.load();
 
-        // 2. Register client-side commands
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            EndTrackerCommands.register(dispatcher);
-            LOGGER.info("[EndTracker] Client commands registered.");
-        });
+        // 2. Register Mod Bus client setup events (key mappings & HUD layer)
+        modEventBus.addListener(EndTrackerClient::onRegisterKeyMappings);
+        modEventBus.addListener(EndTrackerClient::onRegisterGuiLayers);
 
-        // 3. Register HUD element after CHAT
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-                new EndTrackerHud()
+        // 3. Register Game Bus client events (commands & client tick)
+        NeoForge.EVENT_BUS.addListener(EndTrackerClient::onRegisterClientCommands);
+        NeoForge.EVENT_BUS.addListener(EndTrackerClient::onClientTick);
+
+        LOGGER.info("[EndTracker] Client initialization complete.");
+    }
+
+    private static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        TOGGLE_HUD_KEY = new KeyMapping(
+                "key.endtracker.toggle_hud",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_H,
+                KeyMapping.Category.MISC
         );
+        MARK_LOOTED_KEY = new KeyMapping(
+                "key.endtracker.mark_looted",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_K,
+                KeyMapping.Category.MISC
+        );
+        event.register(TOGGLE_HUD_KEY);
+        event.register(MARK_LOOTED_KEY);
+    }
 
-        // 4. Register client tick callback for world sync, keybinds, and detection
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.level != lastLevel || ++worldCheckCounter >= 40) {
-                lastLevel = client.level;
-                worldCheckCounter = 0;
-                EndCityDataStore.checkWorldChange();
-            }
+    private static void onRegisterGuiLayers(RegisterHudLayersEvent event) {
+        EndTrackerHud hud = new EndTrackerHud();
+        event.registerAbove(
+                VanillaHudLayers.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
+                hud::extractRenderState
+        );
+    }
 
+    private static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
+        EndTrackerCommands.register(event.getDispatcher());
+        LOGGER.info("[EndTracker] Client commands registered.");
+    }
+
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+
+        if (client.level != lastLevel || ++worldCheckCounter >= 40) {
+            lastLevel = client.level;
+            worldCheckCounter = 0;
+            EndCityDataStore.checkWorldChange();
+        }
+
+        if (TOGGLE_HUD_KEY != null) {
             while (TOGGLE_HUD_KEY.consumeClick()) {
                 EndTrackerHud.toggleHud();
             }
+        }
 
+        if (MARK_LOOTED_KEY != null) {
             while (MARK_LOOTED_KEY.consumeClick()) {
                 if (client.player != null) {
                     ClientEndCityDetector.confirmManualLoot(client.player);
                 }
             }
+        }
 
-            ClientEndCityDetector.onClientTick(client);
-        });
-
-        LOGGER.info("[EndTracker] Client initialization complete.");
+        ClientEndCityDetector.onClientTick(client);
     }
 
     public static String getEnglishKeyLabel(KeyMapping mapping, String fallback) {

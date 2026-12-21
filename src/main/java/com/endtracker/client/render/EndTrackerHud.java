@@ -3,7 +3,6 @@ package com.endtracker.client.render;
 import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,7 +15,7 @@ import org.joml.Matrix3x2fStack;
 /**
  * Renders the localized EndTracker navigation, standby, and corridor radar HUD overlays in Minecraft 26.4.
  */
-public final class EndTrackerHud implements HudElement {
+public final class EndTrackerHud {
 
     private static final int MIN_PANEL_WIDTH = 152;
     private static final int ACTIVE_PANEL_HEIGHT = 82;
@@ -72,7 +71,6 @@ public final class EndTrackerHud implements HudElement {
         return EndTrackerClient.getEnglishKeyLabel(EndTrackerClient.MARK_LOOTED_KEY, "K");
     }
 
-    @Override
     public void extractRenderState(GuiGraphicsExtractor extractor) {
         if (!EndCityDataStore.isHudEnabled()) return;
 
