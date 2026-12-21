@@ -278,10 +278,11 @@ public final class EndCityPredictor {
             return current;
         }
         VanillaEndResources res = getVanillaResources();
-        RandomState randomState = RandomState.create(
+        RandomState randomState = RandomState.createForGenerator(
                 res.registries().lookupOrThrow(Registries.NOISE),
                 worldSeed,
-                res.noiseSettings().value()
+                res.generator(),
+                res.heightAccessor()
         );
         cachedClientSim = new ClientSeedSimulation(worldSeed, res, randomState);
         return cachedClientSim;

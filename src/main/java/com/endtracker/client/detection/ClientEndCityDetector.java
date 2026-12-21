@@ -784,7 +784,7 @@ public final class ClientEndCityDetector {
         try {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.getSoundManager() != null) {
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.1f, 0.35f));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, 1.1f, 0.35f));
             }
         } catch (Throwable ignored) {}
     }

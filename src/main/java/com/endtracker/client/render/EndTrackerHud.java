@@ -4,7 +4,6 @@ import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,7 +14,7 @@ import net.minecraft.world.level.Level;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Renders the localized EndTracker navigation, standby, and corridor radar HUD overlays in Minecraft 26.3.
+ * Renders the localized EndTracker navigation, standby, and corridor radar HUD overlays in Minecraft 26.4.
  */
 public final class EndTrackerHud implements HudElement {
 
@@ -74,7 +73,7 @@ public final class EndTrackerHud implements HudElement {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
+    public void extractRenderState(GuiGraphicsExtractor extractor) {
         if (!EndCityDataStore.isHudEnabled()) return;
 
         Minecraft client = Minecraft.getInstance();
