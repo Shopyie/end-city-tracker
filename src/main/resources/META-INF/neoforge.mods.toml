@@ -1,0 +1,30 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Shopyie/end-city-tracker/issues"
+
+[[mods]]
+modId = "endtracker"
+version = "${mod_version}"
+displayName = "End City Tracker"
+displayURL = "https://modrinth.com/mod/end-city-tracker"
+logoFile = "assets/endtracker/icon.png"
+authors = "Shopyie"
+description = '''Client-side NeoForge mod that detects, tracks, and navigates to End Cities & End Ships (Elytra) with real Elytra loot detection, a HUD compass & corridor radar, seedless routing, and Xaero's Minimap/World Map integration.'''
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.endtracker]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.endtracker]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "CLIENT"

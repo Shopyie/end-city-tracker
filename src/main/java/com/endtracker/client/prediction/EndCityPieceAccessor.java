@@ -1,10 +1,12 @@
-package net.minecraft.world.level.levelgen.structure;
+package com.endtracker.client.prediction;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 
 /**
- * Accessor residing in package net.minecraft.world.level.levelgen.structure
- * to access protected fields of TemplateStructurePiece without reflection.
+ * Accessor residing in com.endtracker.client.prediction using NeoForge Access Transformer
+ * for TemplateStructurePiece.templateName and templatePosition without split packages.
  */
 public final class EndCityPieceAccessor {
 
@@ -24,4 +26,3 @@ public final class EndCityPieceAccessor {
         return null;
     }
 }
-
