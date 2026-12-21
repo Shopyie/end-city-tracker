@@ -1,6 +1,6 @@
 # End City Tracker (End City & Elytra Finder)
 
-Client-side **Fabric & NeoForge** mod for **Minecraft 26.2, 26.3, and 26.4 / 26.4.1** that helps you find **End Cities and End Ships (Elytra)** — even on **multiplayer servers with hidden seeds**.
+Client-side **Fabric & NeoForge** mod for **Minecraft 1.21.1, 26.2, 26.3, and 26.4 / 26.4.1** that helps you find **End Cities and End Ships (Elytra)** — even on **multiplayer servers with hidden seeds**.
 
 ![HUD Compass and Seedless Corridor Radar](docs/gallery_1_radar_hud.jpg)
 
@@ -52,7 +52,7 @@ Run **`/et`** (or **`/endtracker`**) to open the clickable control menu:
 
 - **Fabric requirements:** Fabric Loader, Fabric API (required), Xaero's Minimap & World Map (optional).
 - **NeoForge requirements:** NeoForge (client-side only), Xaero's Minimap & World Map (optional).
-- **Java:** Java 25.
+- **Java:** Java 21 (for MC 1.21.1) / Java 25 (for MC 26.x).
 
 ## Download
 
