@@ -10,7 +10,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -40,53 +40,53 @@ public final class EndTrackerCommands {
     }
 
     private static LiteralArgumentBuilder<FabricClientCommandSource> buildCommand(String root) {
-        return ClientCommands.literal(root)
+        return ClientCommandManager.literal(root)
                 .executes(EndTrackerCommands::executeMenu)
-                .then(ClientCommands.literal("help")
+                .then(ClientCommandManager.literal("help")
                         .executes(EndTrackerCommands::executeMenu))
-                .then(ClientCommands.literal("start")
+                .then(ClientCommandManager.literal("start")
                         .executes(EndTrackerCommands::executeStart))
-                .then(ClientCommands.literal("stop")
+                .then(ClientCommandManager.literal("stop")
                         .executes(EndTrackerCommands::executeStop))
-                .then(ClientCommands.literal("skip")
+                .then(ClientCommandManager.literal("skip")
                         .executes(EndTrackerCommands::executeSkip))
-                .then(ClientCommands.literal("done")
+                .then(ClientCommandManager.literal("done")
                         .executes(EndTrackerCommands::executeDone))
-                .then(ClientCommands.literal("route")
+                .then(ClientCommandManager.literal("route")
                         .executes(EndTrackerCommands::executeToggleRoute)
-                        .then(ClientCommands.literal("on").executes(ctx -> executeSetRoute(ctx, true)))
-                        .then(ClientCommands.literal("off").executes(ctx -> executeSetRoute(ctx, false)))
-                        .then(ClientCommands.literal("radar").executes(EndTrackerCommands::executeToggleRadar))
-                        .then(ClientCommands.literal("clear").executes(EndTrackerCommands::executeClearRoute)))
-                .then(ClientCommands.literal("ships")
+                        .then(ClientCommandManager.literal("on").executes(ctx -> executeSetRoute(ctx, true)))
+                        .then(ClientCommandManager.literal("off").executes(ctx -> executeSetRoute(ctx, false)))
+                        .then(ClientCommandManager.literal("radar").executes(EndTrackerCommands::executeToggleRadar))
+                        .then(ClientCommandManager.literal("clear").executes(EndTrackerCommands::executeClearRoute)))
+                .then(ClientCommandManager.literal("ships")
                         .executes(EndTrackerCommands::executeToggleShips)
-                        .then(ClientCommands.literal("on").executes(ctx -> executeSetShips(ctx, true)))
-                        .then(ClientCommands.literal("off").executes(ctx -> executeSetShips(ctx, false))))
-                .then(ClientCommands.literal("seed")
+                        .then(ClientCommandManager.literal("on").executes(ctx -> executeSetShips(ctx, true)))
+                        .then(ClientCommandManager.literal("off").executes(ctx -> executeSetShips(ctx, false))))
+                .then(ClientCommandManager.literal("seed")
                         .executes(EndTrackerCommands::executeSeedCommand)
-                        .then(ClientCommands.literal("on")
+                        .then(ClientCommandManager.literal("on")
                                 .executes(EndTrackerCommands::executeSeedCommand))
-                        .then(ClientCommands.literal("off")
+                        .then(ClientCommandManager.literal("off")
                                 .executes(EndTrackerCommands::executeDisableSeed))
-                        .then(ClientCommands.literal("clear")
+                        .then(ClientCommandManager.literal("clear")
                                 .executes(EndTrackerCommands::executeDisableSeed))
-                        .then(ClientCommands.argument("value", StringArgumentType.greedyString())
+                        .then(ClientCommandManager.argument("value", StringArgumentType.greedyString())
                                 .executes(EndTrackerCommands::executeSetSeed)))
-                .then(ClientCommands.literal("list")
+                .then(ClientCommandManager.literal("list")
                         .executes(EndTrackerCommands::executeList))
-                .then(ClientCommands.literal("hud")
+                .then(ClientCommandManager.literal("hud")
                         .executes(EndTrackerCommands::executeToggleHud)
-                        .then(ClientCommands.literal("on").executes(ctx -> executeSetHud(ctx, true)))
-                        .then(ClientCommands.literal("off").executes(ctx -> executeSetHud(ctx, false))))
-                .then(ClientCommands.literal("clear")
+                        .then(ClientCommandManager.literal("on").executes(ctx -> executeSetHud(ctx, true)))
+                        .then(ClientCommandManager.literal("off").executes(ctx -> executeSetHud(ctx, false))))
+                .then(ClientCommandManager.literal("clear")
                         .executes(EndTrackerCommands::executeClear));
     }
 
     private static MutableComponent actionButton(String labelKey, String hoverKey, String command) {
         return Component.literal(I18n.get(labelKey)).setStyle(
                 Style.EMPTY
-                        .withClickEvent(new ClickEvent.RunCommand(command))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(I18n.get(hoverKey))))
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(I18n.get(hoverKey))))
         );
     }
 

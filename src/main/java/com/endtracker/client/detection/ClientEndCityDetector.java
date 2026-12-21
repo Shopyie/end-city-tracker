@@ -267,8 +267,8 @@ public final class ClientEndCityDetector {
         MutableComponent msg = Component.literal(I18n.get("endtracker.msg.already_looted_prompt", keyLabel) + " ")
                 .append(Component.literal(I18n.get("endtracker.msg.btn_done")).setStyle(
                         Style.EMPTY
-                                .withClickEvent(new ClickEvent.RunCommand("/et done"))
-                                .withHoverEvent(new HoverEvent.ShowText(Component.literal(I18n.get("endtracker.msg.hover_done"))))
+                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/et done"))
+                                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(I18n.get("endtracker.msg.hover_done"))))
                 ));
         player.sendSystemMessage(msg);
     }
@@ -627,7 +627,7 @@ public final class ClientEndCityDetector {
                 }
 
                 LevelChunkSection[] sections = chunk.getSections();
-                int minY = chunk.getMinY();
+                int minY = chunk.getMinBuildHeight();
                 boolean foundInChunk = false;
 
                 for (int sIdx = 0; sIdx < sections.length && !foundInChunk; sIdx++) {
@@ -746,7 +746,7 @@ public final class ClientEndCityDetector {
                 LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
                 if (chunk == null) continue;
                 LevelChunkSection[] sections = chunk.getSections();
-                int minY = chunk.getMinY();
+                int minY = chunk.getMinBuildHeight();
                 for (int sIdx = 0; sIdx < sections.length; sIdx++) {
                     LevelChunkSection section = sections[sIdx];
                     if (section == null || section.hasOnlyAir()) continue;

@@ -8,17 +8,15 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Main entry point for the EndTracker client-side mod in Minecraft 26.3.
+ * Main entry point for the EndTracker client-side mod in Minecraft 1.21.1.
  */
 public class EndTrackerClient implements ClientModInitializer {
 
@@ -33,22 +31,22 @@ public class EndTrackerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 26.3...");
+        LOGGER.info("[EndTracker] Initializing client-side End City Tracker for Minecraft 1.21.1...");
 
-        TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(
+        TOGGLE_HUD_KEY = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping(
                         "key.endtracker.toggle_hud",
-                        InputConstants.Type.KEYBOARD,
+                        InputConstants.Type.KEYSYM,
                         InputConstants.KEY_H,
-                        KeyMapping.Category.MISC
+                        KeyMapping.CATEGORY_MISC
                 )
         );
-        MARK_LOOTED_KEY = KeyMappingHelper.registerKeyMapping(
+        MARK_LOOTED_KEY = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping(
                         "key.endtracker.mark_looted",
-                        InputConstants.Type.KEYBOARD,
+                        InputConstants.Type.KEYSYM,
                         InputConstants.KEY_K,
-                        KeyMapping.Category.MISC
+                        KeyMapping.CATEGORY_MISC
                 )
         );
 
@@ -61,12 +59,9 @@ public class EndTrackerClient implements ClientModInitializer {
             LOGGER.info("[EndTracker] Client commands registered.");
         });
 
-        // 3. Register HUD element after CHAT
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
-                new EndTrackerHud()
-        );
+        // 3. Register HUD render callback
+        EndTrackerHud hud = new EndTrackerHud();
+        HudRenderCallback.EVENT.register(hud::render);
 
         // 4. Register client tick callback for world sync, keybinds, and detection
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

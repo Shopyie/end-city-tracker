@@ -3,21 +3,21 @@ package com.endtracker.client.render;
 import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
-import org.joml.Matrix3x2fStack;
 
 /**
- * Renders the localized EndTracker navigation, standby, and corridor radar HUD overlays in Minecraft 26.3.
+ * Renders the localized EndTracker navigation, standby, and corridor radar HUD overlays in Minecraft 1.21.1.
  */
-public final class EndTrackerHud implements HudElement {
+public final class EndTrackerHud {
 
     private static final int MIN_PANEL_WIDTH = 152;
     private static final int ACTIVE_PANEL_HEIGHT = 82;
@@ -73,13 +73,12 @@ public final class EndTrackerHud implements HudElement {
         return EndTrackerClient.getEnglishKeyLabel(EndTrackerClient.MARK_LOOTED_KEY, "K");
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor extractor, DeltaTracker deltaTracker) {
+    public void render(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
         if (!EndCityDataStore.isHudEnabled()) return;
 
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
-        if (client.debugEntries != null && client.debugEntries.isOverlayVisible()) return;
+        if (client.getDebugOverlay().showDebugScreen()) return;
 
         boolean hasTarget = EndCityDataStore.hasTarget();
         boolean inEnd = client.level.dimension().equals(Level.END);
@@ -88,18 +87,16 @@ public final class EndTrackerHud implements HudElement {
             return;
         }
 
-        extractor.nextStratum();
-
         int panelBottomY = hasTarget
-                ? renderActiveTargetPanel(extractor, client.player, client.font)
-                : renderStandbyPanel(extractor, client.font, inEnd);
+                ? renderActiveTargetPanel(guiGraphics, client.player, client.font)
+                : renderStandbyPanel(guiGraphics, client.font, inEnd);
 
         if (inEnd && EndCityDataStore.shouldShowRadar()) {
-            renderCorridorRadar(extractor, client.player, client.font, panelBottomY + 6);
+            renderCorridorRadar(guiGraphics, client.player, client.font, panelBottomY + 6);
         }
     }
 
-    private static int renderActiveTargetPanel(GuiGraphicsExtractor extractor, LocalPlayer player, Font font) {
+    private static int renderActiveTargetPanel(GuiGraphics extractor, LocalPlayer player, Font font) {
         int tx = EndCityDataStore.getTargetX();
         int ty = EndCityDataStore.getTargetY();
         int tz = EndCityDataStore.getTargetZ();
@@ -180,22 +177,22 @@ public final class EndTrackerHud implements HudElement {
         extractor.fill(panelX - 1, panelY - 1, panelX + panelWidth + 1, panelY + ACTIVE_PANEL_HEIGHT + 1, currentBorder);
         extractor.fill(panelX, panelY, panelX + panelWidth, panelY + ACTIVE_PANEL_HEIGHT, BG_COLOR);
 
-        extractor.text(font, titleLine, panelX + 5, panelY + 4, titleColor, true);
+        extractor.drawString(font, titleLine, panelX + 5, panelY + 4, titleColor, true);
         extractor.fill(panelX + 4, panelY + 16, panelX + panelWidth - 4, panelY + 17, currentBorder);
 
-        extractor.text(font, distLine, panelX + 5, panelY + 22, ACCENT_COLOR, true);
-        extractor.text(font, coordLine, panelX + 5, panelY + 34, TEXT_COLOR, true);
-        extractor.text(font, line3, panelX + 5, panelY + 46, DIM_COLOR, true);
+        extractor.drawString(font, distLine, panelX + 5, panelY + 22, ACCENT_COLOR, true);
+        extractor.drawString(font, coordLine, panelX + 5, panelY + 34, TEXT_COLOR, true);
+        extractor.drawString(font, line3, panelX + 5, panelY + 46, DIM_COLOR, true);
 
         int arrowCenterX = panelX + panelWidth - 20;
         int arrowCenterY = panelY + 42;
         drawCompassArrow(extractor, arrowCenterX, arrowCenterY, relativeAngle, currentArrow);
 
-        extractor.text(font, hintLine, panelX + 5, panelY + ACTIVE_PANEL_HEIGHT - 14, DIM_COLOR, true);
+        extractor.drawString(font, hintLine, panelX + 5, panelY + ACTIVE_PANEL_HEIGHT - 14, DIM_COLOR, true);
         return panelY + ACTIVE_PANEL_HEIGHT + 1;
     }
 
-    private static int renderStandbyPanel(GuiGraphicsExtractor extractor, Font font, boolean inEnd) {
+    private static int renderStandbyPanel(GuiGraphics extractor, Font font, boolean inEnd) {
         boolean onlyShips = EndCityDataStore.isOnlyShips();
         boolean hasSeed = EndCityDataStore.getCachedWorldSeed() != null;
         int totalSaved = EndCityDataStore.getEntryCount();
@@ -225,16 +222,16 @@ public final class EndTrackerHud implements HudElement {
         extractor.fill(panelX - 1, panelY - 1, panelX + panelWidth + 1, panelY + STANDBY_PANEL_HEIGHT + 1, border);
         extractor.fill(panelX, panelY, panelX + panelWidth, panelY + STANDBY_PANEL_HEIGHT, BG_COLOR);
 
-        extractor.text(font, title, panelX + 5, panelY + 4, titleColor, true);
+        extractor.drawString(font, title, panelX + 5, panelY + 4, titleColor, true);
         extractor.fill(panelX + 4, panelY + 16, panelX + panelWidth - 4, panelY + 17, border);
 
-        extractor.text(font, statusLine, panelX + 5, panelY + 21, TEXT_COLOR, true);
-        extractor.text(font, actionLine, panelX + 5, panelY + 33, ACCENT_COLOR, true);
-        extractor.text(font, footerLine, panelX + 5, panelY + STANDBY_PANEL_HEIGHT - 13, DIM_COLOR, true);
+        extractor.drawString(font, statusLine, panelX + 5, panelY + 21, TEXT_COLOR, true);
+        extractor.drawString(font, actionLine, panelX + 5, panelY + 33, ACCENT_COLOR, true);
+        extractor.drawString(font, footerLine, panelX + 5, panelY + STANDBY_PANEL_HEIGHT - 13, DIM_COLOR, true);
         return panelY + STANDBY_PANEL_HEIGHT + 1;
     }
 
-    private static void renderCorridorRadar(GuiGraphicsExtractor extractor, LocalPlayer player, Font font, int startY) {
+    private static void renderCorridorRadar(GuiGraphics extractor, LocalPlayer player, Font font, int startY) {
         int availH = extractor.guiHeight() - startY - MARGIN;
         if (availH < 90) {
             return;
@@ -265,8 +262,8 @@ public final class EndTrackerHud implements HudElement {
         extractor.fill(boxX, startY, boxX + boxW, startY + boxH, 0xAA080B14);
 
         // Header
-        extractor.text(font, titleText, boxX + 4, startY + 3, ROUTE_COLOR, true);
-        extractor.text(font, countText, boxX + boxW - font.width(countText) - 4, startY + 3, 0xFFCCCCCC, true);
+        extractor.drawString(font, titleText, boxX + 4, startY + 3, ROUTE_COLOR, true);
+        extractor.drawString(font, countText, boxX + boxW - font.width(countText) - 4, startY + 3, 0xFFCCCCCC, true);
         extractor.fill(boxX + 3, startY + 12, boxX + boxW - 3, startY + 13, 0x55336688);
 
         double px = player.getX();
@@ -387,29 +384,29 @@ public final class EndTrackerHud implements HudElement {
         int curX = boxX + 4;
         extractor.fill(curX, legY + 2, curX + 4, legY + 6, 0xDD2EB872);
         curX += 6;
-        extractor.text(font, legSwept, curX, legY, DIM_COLOR, false);
+        extractor.drawString(font, legSwept, curX, legY, DIM_COLOR, false);
         curX += font.width(legSwept) + 5;
 
         extractor.fill(curX, legY + 2, curX + 4, legY + 6, 0xFFFFBB00);
         curX += 6;
-        extractor.text(font, legShip, curX, legY, DIM_COLOR, false);
+        extractor.drawString(font, legShip, curX, legY, DIM_COLOR, false);
         curX += font.width(legShip) + 5;
 
         extractor.fill(curX, legY + 2, curX + 4, legY + 6, 0xFF00FFFF);
         curX += 6;
-        extractor.text(font, legNext, curX, legY, DIM_COLOR, false);
+        extractor.drawString(font, legNext, curX, legY, DIM_COLOR, false);
     }
 
     private static int clamp(int v, int min, int max) {
         return Math.max(min, Math.min(max, v));
     }
 
-    private static void drawCompassArrow(GuiGraphicsExtractor extractor, int cx, int cy, float angle, int color) {
-        Matrix3x2fStack pose = extractor.pose();
+    private static void drawCompassArrow(GuiGraphics extractor, int cx, int cy, float angle, int color) {
+        PoseStack pose = extractor.pose();
 
-        pose.pushMatrix();
-        pose.translate(cx, cy);
-        pose.rotate((float) Math.toRadians(angle));
+        pose.pushPose();
+        pose.translate(cx, cy, 0.0f);
+        pose.mulPose(Axis.ZP.rotation((float) Math.toRadians(angle)));
 
         // Arrow tip
         extractor.fill(-1, -12, 2, -9, color);
@@ -421,6 +418,6 @@ public final class EndTrackerHud implements HudElement {
         // Arrow tail
         extractor.fill(-4, 8, 5, 10, color);
 
-        pose.popMatrix();
+        pose.popPose();
     }
 }
