@@ -1,6 +1,7 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap' version '1.20.2'
+    id 'java-library'
     id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 
 version = project.mod_version
@@ -10,34 +11,45 @@ base {
     archivesName = project.archives_base_name
 }
 
-repositories {
-    maven { url = "https://maven.fabricmc.net/" }
-    mavenCentral()
+java {
+    withSourcesJar()
+    toolchain.languageVersion = JavaLanguageVersion.of(22)
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+neoForge {
+    version = project.neo_version
+    validateAccessTransformers = true
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+
+    mods {
+        endtracker {
+            sourceSet(sourceSets.main)
+        }
+    }
 }
 
 processResources {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
+    var replaceProperties = [
+            mod_version            : project.mod_version,
+            minecraft_version_range: project.minecraft_version_range,
+            neo_version_range      : project.neo_version_range
+    ]
+    inputs.properties replaceProperties
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand replaceProperties
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    it.options.release = 21
+    options.release = 21
 }
 
-java {
-    withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+tasks.named('createMinecraftArtifacts') {
+    javaExecutable.set('C:\\Program Files\\Java\\jdk-22\\bin\\java.exe')
+    toolsJavaExecutable.set('C:\\Program Files\\Java\\jdk-22\\bin\\java.exe')
 }
 
 jar {

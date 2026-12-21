@@ -1,6 +1,7 @@
 package com.endtracker.client.integration;
 
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.level.Level;
@@ -65,14 +66,14 @@ public final class XaeroIntegration {
      */
     public static boolean isXaeroAvailable() {
         if (xaeroPresent == null) {
-            FabricLoader loader = FabricLoader.getInstance();
-            boolean hasMod = loader.isModLoaded("xaerominimap") ||
-                             loader.isModLoaded("xaerominimapfair") ||
-                             loader.isModLoaded("xaeroworldmap");
+            ModList modList = ModList.get();
+            boolean hasMod = modList.isLoaded("xaerominimap") ||
+                             modList.isLoaded("xaerominimapfair") ||
+                             modList.isLoaded("xaeroworldmap");
 
             if (!hasMod) {
-                hasMod = loader.getAllMods().stream()
-                        .anyMatch(m -> m.getMetadata().getId().toLowerCase(Locale.ROOT).contains("xaero"));
+                hasMod = modList.getMods().stream()
+                        .anyMatch(m -> m.getModId().toLowerCase(Locale.ROOT).contains("xaero"));
             }
 
             if (!hasMod) {
@@ -309,7 +310,7 @@ public final class XaeroIntegration {
     }
 
     private static void removeMatchingFromDisk(Set<String> activeWorldNames, int cx, int cz, double radius, RemoveFilter filter) {
-        Path gameDir = FabricLoader.getInstance().getGameDir();
+        Path gameDir = FMLPaths.GAMEDIR.get();
         List<Path> baseDirs = List.of(
                 gameDir.resolve("xaero").resolve("minimap"),
                 gameDir.resolve("XaeroWaypoints")
@@ -553,7 +554,7 @@ public final class XaeroIntegration {
             Set<String> activeWorldNames,
             String name, String symbol, int x, int y, int z, int color
     ) {
-        Path gameDir = FabricLoader.getInstance().getGameDir();
+        Path gameDir = FMLPaths.GAMEDIR.get();
         Path modernRoot = gameDir.resolve("xaero").resolve("minimap");
         Path legacyRoot = gameDir.resolve("XaeroWaypoints");
 
