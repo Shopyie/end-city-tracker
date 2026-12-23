@@ -10,7 +10,7 @@ displayName = "End City Tracker"
 displayURL = "https://modrinth.com/mod/end-city-tracker"
 logoFile = "assets/endtracker/icon.png"
 authors = "Shopyie"
-description = '''Client-side NeoForge mod that detects, tracks, and navigates to End Cities & End Ships (Elytra) with real Elytra loot detection, a HUD compass & corridor radar, seedless routing, and Xaero's Minimap/World Map integration.'''
+description = '''Client-side NeoForge mod that detects, tracks, and navigates to End Cities & End Ships (Elytra) with real Elytra loot detection, a HUD compass & corridor radar, seedless routing, and Xaero's Minimap/World Map & JourneyMap integration.'''
 
 [[accessTransformers]]
 file = "META-INF/accesstransformer.cfg"

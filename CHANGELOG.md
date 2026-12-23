@@ -1,17 +1,12 @@
 # Changelog
 
-## [1.4.1] - 2026-12-16
+## [1.5.0] - 2026-12-23
 
-### Fixed
-- **Skipping Targets & Elytra Loot Status**
-  - `/et skip` now advances navigation without marking the city or ship as looted. Use **`K`** or **`/et done`** to confirm loot.
-  - If a ship loads after you have already visited the city, its Elytra stays unlooted until detected or confirmed manually.
-- **Saved Targets & Seed-Based Navigation**
-  - Saved targets now follow the same city after rejoining, even when its coordinates are refined.
-  - Fixed outdated search results overriding a new seed or Ships-only filter. Navigation now considers nearby saved, unlooted cities alongside predictions.
-- **Xaero's Minimap & World Map**
-  - Waypoint cleanup now checks both the name and symbol. Personal markers using `S`, `E`, `★` or `→` are no longer removed based on their symbol alone.
-
+### Added
+- **Optional JourneyMap Integration** (zero compile-time dependency, pure reflection) across **Minecraft 1.21.1, 26.2, 26.3, and 26.4** (**Fabric & NeoForge**).
+  - Automatically syncs confirmed **End Ships** (#FFAA00), **End Cities** (#AA55FF), **Looted** markers (#888888), **Estimated** seed candidates (#FFFF55 / #55FFFF), and **Seedless Route** nodes (#00FFFF) to JourneyMap (minecraft:the_end).
+  - Strictly scoped to modId = "endtracker" waypoints so player-created JourneyMap markers are never modified or deleted.
+  - Added unified MapIntegration facade supporting Xaero's Minimap/World Map, JourneyMap, or both simultaneously with localized chat tags (+Xaero, +JourneyMap, +Xaero & JourneyMap).
 ## [1.4.0] - 2026-12-16
 
 ### Added
