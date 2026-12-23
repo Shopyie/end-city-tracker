@@ -1,67 +1,62 @@
-# End City Tracker (Minecraft 26.2)
+# End City Tracker (End City & Elytra Finder)
 
-Client-side Fabric mod for Minecraft **26.2** and **26.3** that detects, tracks, and guides you to **End Cities** and **End Ships (Elytra)** with real Elytra loot detection, seedless corridor routing, a live HUD compass + corridor radar, clickable `/et` chat menu, and automatic **Xaero's Minimap & World Map** integration.
+Client-side **Fabric & NeoForge** mod for **Minecraft 1.21.1, 26.2, 26.3, and 26.4 / 26.4.1** that helps you find **End Cities and End Ships (Elytra)** — even on **multiplayer servers with hidden seeds**.
 
-- **Minecraft 26.3:** [`main`](../../tree/main) branch
-- **Minecraft 26.2:** `mc-26.2` branch (current)
-- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
-- **Downloads:** [Modrinth](https://modrinth.com/mod/end-city-tracker) · CurseForge (Project ID `1872971`)
+![HUD Compass and Seedless Corridor Radar](docs/gallery_1_radar_hud.jpg)
 
-![Live End Ship HUD & Waypoints](docs/hud.png)
+## Key Features
 
-## Features
+- **Works Without the Seed (Seedless Corridor Routing + `17×17` HUD Radar)**
+  - Persistently tracks swept `128×128` End corridors per world so you never fly in circles on servers where the seed is hidden.
+  - Guides you along unexplored `256`-block lanes (skipping the central main island) with a live `17×17` Corridor Radar below the compass and a cyan `→` waypoint in Xaero's Map and/or JourneyMap.
+- **Real Elytra Loot Detection & Manual Confirmation**
+  - End Ships are **not** marked looted just by flying nearby. The mod watches loaded `ItemFrame` entities holding `Items.ELYTRA` and marks a ship looted only when the Elytra/frame is actually removed nearby (`<= 40` blocks).
+  - For already-empty ships, a one-time clickable **`[✓ Mark Looted]`** prompt appears in chat. Press **`K`** or run `/et done` anytime to confirm manually.
+  - Looted waypoints automatically dim to vanilla **Gray `S` / `E`** (`End Ship (Looted)` / `End City (Looted)`).
+- **Ships-Only (Elytra) Filter**
+  - Toggle `/et ships` to ignore cities without ships and navigate strictly to **End Ships**.
+- **Opt-In Singleplayer Seed & Known Server Seeds**
+  - Singleplayer seeds are never auto-pulled on join. Enable exact vanilla structure prediction anytime with `/et seed` (or enter a known server seed with `/et seed <seed>`), and turn it off with `/et seed off`.
+- **Xaero's Minimap / World Map & JourneyMap Integration (Optional)**
+  - Works with **Xaero's Minimap & World Map**, **JourneyMap**, or **both simultaneously** — zero required map dependencies.
+  - Automatically syncs confirmed **End Ships** (`#FFAA00`), **End Cities** (`#AA55FF`), **Looted** markers (`#888888`), **Estimated** seed candidates (`#FFFF55` / `#55FFFF`), and **Seedless Route** nodes (`#00FFFF`) in `minecraft:the_end` without ever modifying or deleting your personal waypoints.
+- **Bilingual (`en_us` / `ru_ru`) & English Keybind Labels**
+  - HUD and chat keybind hints (`H`, `K`, `Space`, `LShift`, `Mouse 4`, etc.) stay clean and readable even on Russian layouts/locales.
 
-- **Real Elytra Loot Detection & Manual Confirmation** — End Ships stay tracked until you actually take the Elytra from its `ItemFrame` (or confirm manually with **`K`** / `/et done`). Looted cities/ships switch cleanly to dimmed gray markers without losing your history.
-- **Seedless Corridor Routing & HUD Radar** — Works seamlessly even when the world seed is unknown: persistently maps swept `128×128` End corridors per world, guides you along unexplored corridors without circling, locks onto any unlooted city/ship found nearby, and draws a live `17×17` **Corridor Radar** under the HUD.
-- **Opt-In Seed-Based Exact Prediction** — Run `/et seed` in singleplayer (or `/et seed <value>` on servers) whenever you want exact structure & ship prediction, or disable it anytime with `/et seed off` to fly purely in seedless mode.
-- **Ships-Only (Elytra) Filter** — Filter navigation exclusively to cities that contain an End Ship (`/et ships`).
-- **Live HUD Compass** — Displays distance, coordinates, directional arrow, ship/Elytra status, and rebindable hotkeys (`H` toggle HUD, `K` mark looted — displayed in canonical English across all locales).
-- **Xaero's Minimap & World Map Integration** *(optional)* — Automatically creates color-coded waypoints:
-  - Gold `S` — Unlooted End Ships (Elytra)
-  - Gray `S` — Looted End Ships
-  - Purple `E` / Gray `E` — Regular End Cities (unlooted / looted)
-  - Yellow `★` / Cyan `→` — Active predicted ship or seedless corridor route node
-- **Subtle Discovery Sound** — Soft chime played strictly when a new End City / End Ship is discovered.
-- **Bilingual Localization** — Full English (`en_us`) and Russian (`ru_ru`) UI and chat support.
+![Xaero's World Map Integration](docs/gallery_2_worldmap.png)
 
-![Xaero's World Map Integration](docs/worldmap.png)
+## Commands & Controls
 
-## Commands
+Run **`/et`** (or **`/endtracker`**) to open the clickable control menu:
 
-Run `/et` to open the interactive clickable chat menu — no need to memorize commands:
+![Interactive /et Control Menu (EN & RU)](docs/gallery_3_chat_menu.jpg)
 
-![Clickable /et Menu](docs/chat_menu.png)
+| Command | Action |
+| :--- | :--- |
+| `/et` | Open the interactive clickable menu |
+| `/et start` / `/et stop` | Start or stop navigation (auto-uses seedless routing if no seed is set) |
+| `/et done` (or **`K`**) | Manually mark the current city/ship as looted and move to the next |
+| `/et skip` | Skip the current target without permanently marking it visited |
+| `/et route [on\|off\|radar\|clear]` | Control seedless corridor routing and the `17×17` HUD radar |
+| `/et ships [on\|off]` | Toggle **Ships-only (Elytra)** filter |
+| `/et seed [value\|off]` | Load singleplayer seed, set a known server seed, or disable seed mode |
+| `/et hud [on\|off]` (or **`H`**) | Toggle the HUD compass panel |
+| `/et list` / `/et clear` | List or clear saved discoveries |
 
-| Command | Description |
-| --- | --- |
-| `/et` | Open the clickable status & control menu |
-| `/et start` | Start navigation (seed prediction if set, or automatic seedless corridor routing) |
-| `/et stop` | Stop navigation and clear temporary prediction/route waypoints |
-| `/et done` | Confirm current/nearest ship or city as looted (or press `K`) |
-| `/et skip` | Skip the current target or corridor and pick the next one |
-| `/et route [on\|off\|radar\|clear]` | Toggle seedless corridor routing, toggle HUD radar (`AUTO`/`ON`/`OFF`), or clear swept corridor history |
-| `/et ships` | Toggle **Ships-only (Elytra)** mode |
-| `/et seed [value\|on\|off]` | Load singleplayer seed, set server seed, or disable seed search (`/et seed off`) |
-| `/et list` | List discovered End Cities in the current world |
-| `/et hud` | Show or hide the HUD overlay (or press `H`) |
-| `/et clear` | Clear saved cities and swept corridors for the current world |
+## Supported Versions & Branches
 
-## Requirements
+| Minecraft | Fabric Branch | NeoForge Branch |
+| :--- | :--- | :--- |
+| **26.4 / 26.4.1** | `mc-26.4` | `neoforge-26.4` |
+| **26.3** | `main` | `neoforge-26.3` |
+| **26.2** | `mc-26.2` | `neoforge-26.2` |
+| **1.21.1** | `mc-1.21.1` | `neoforge-1.21.1` |
 
-- **Minecraft:** `26.2` (`mc-26.2` branch) or `26.3` (`main` branch)
-- **Mod Loader:** Fabric Loader (`>=0.16.0`)
-- **Required:** [Fabric API](https://modrinth.com/mod/fabric-api)
-- **Optional:** [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) / [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map)
-- **Java:** 25+
+- **Fabric requirements:** Fabric Loader, Fabric API (required), Xaero's Minimap / World Map and/or JourneyMap (optional).
+- **NeoForge requirements:** NeoForge (client-side only), Xaero's Minimap / World Map and/or JourneyMap (optional).
+- **Java:** Java 21 (for MC 1.21.1) / Java 25 (for MC 26.x).
 
-## Building from Source
+## Download
 
-```bash
-./gradlew build
-```
-
-The compiled mod JAR will be placed in `build/libs/`.
-
-## License
-
-Licensed under the [MIT License](LICENSE).
+- **CurseForge:** https://www.curseforge.com/minecraft/mc-mods/end-city-tracker
+- **Modrinth:** https://modrinth.com/mod/end-city-tracker
