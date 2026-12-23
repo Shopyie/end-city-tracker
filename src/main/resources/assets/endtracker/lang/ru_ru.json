@@ -83,7 +83,7 @@
   "endtracker.msg.already_looted_prompt": "§e[EndTracker] §fНа этом корабле нет рамки с элитрами. Отметить залутанным? (§e[%s]§f)",
   "endtracker.msg.done_none_nearby": "§e[EndTracker] §fРядом нет активного или нового города для отметки.",
 
-  "endtracker.msg.route_started": "§b[EndTracker] §fМаршрут «Без сида» §aВКЛЮЧЁН§f! Веду по неизученным коридорам (Xaero + радар HUD).",
+  "endtracker.msg.route_started": "§b[EndTracker] §fМаршрут «Без сида» §aВКЛЮЧЁН§f! Веду по неизученным коридорам (карта + радар HUD).",
   "endtracker.msg.route_stopped": "§e[EndTracker] §fМаршрут «Без сида» §cВЫКЛЮЧЕН§f.",
   "endtracker.msg.route_found_city": "§b[EndTracker] §fОбнаружен незалутанный %s (§e%s, %s, %s§f, ~%s бл.) §aБеру курс!",
   "endtracker.msg.route_none_left": "§e[EndTracker] §fВсе коридоры вокруг прочёсаны! Отлетите дальше или введите §e/et route clear§f.",
@@ -117,5 +117,7 @@
   "endtracker.label.unvisited": "§c✗ Новый",
   "endtracker.label.looted": "§a✓ Залутан",
   "endtracker.label.unlooted": "§c✗ Не залутан",
-  "endtracker.label.xaero_active": " §d(+Xaero)"
+  "endtracker.label.xaero_active": " §d(+Xaero)",
+  "endtracker.label.journeymap_active": " §d(+JourneyMap)",
+  "endtracker.label.maps_active": " §d(+Xaero и JourneyMap)"
 }
