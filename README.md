@@ -8,7 +8,7 @@ Client-side **Fabric & NeoForge** mod for **Minecraft 1.21.1, 26.2, 26.3, and 26
 
 - **Works Without the Seed (Seedless Corridor Routing + `17×17` HUD Radar)**
   - Persistently tracks swept `128×128` End corridors per world so you never fly in circles on servers where the seed is hidden.
-  - Guides you along unexplored `256`-block lanes (skipping the central main island) with a live `17×17` Corridor Radar below the compass and a cyan `→` waypoint in Xaero's Map.
+  - Guides you along unexplored `256`-block lanes (skipping the central main island) with a live `17×17` Corridor Radar below the compass and a cyan `→` waypoint in Xaero's Map and/or JourneyMap.
 - **Real Elytra Loot Detection & Manual Confirmation**
   - End Ships are **not** marked looted just by flying nearby. The mod watches loaded `ItemFrame` entities holding `Items.ELYTRA` and marks a ship looted only when the Elytra/frame is actually removed nearby (`<= 40` blocks).
   - For already-empty ships, a one-time clickable **`[✓ Mark Looted]`** prompt appears in chat. Press **`K`** or run `/et done` anytime to confirm manually.
@@ -17,8 +17,9 @@ Client-side **Fabric & NeoForge** mod for **Minecraft 1.21.1, 26.2, 26.3, and 26
   - Toggle `/et ships` to ignore cities without ships and navigate strictly to **End Ships**.
 - **Opt-In Singleplayer Seed & Known Server Seeds**
   - Singleplayer seeds are never auto-pulled on join. Enable exact vanilla structure prediction anytime with `/et seed` (or enter a known server seed with `/et seed <seed>`), and turn it off with `/et seed off`.
-- **Xaero's Minimap & World Map Integration (Optional)**
-  - Automatically places **orange `S`** (End Ship) and **purple `E`** (End City) waypoints across explored End paths without touching your personal waypoints.
+- **Xaero's Minimap / World Map & JourneyMap Integration (Optional)**
+  - Works with **Xaero's Minimap & World Map**, **JourneyMap**, or **both simultaneously** — zero required map dependencies.
+  - Automatically syncs confirmed **End Ships** (`#FFAA00`), **End Cities** (`#AA55FF`), **Looted** markers (`#888888`), **Estimated** seed candidates (`#FFFF55` / `#55FFFF`), and **Seedless Route** nodes (`#00FFFF`) in `minecraft:the_end` without ever modifying or deleting your personal waypoints.
 - **Bilingual (`en_us` / `ru_ru`) & English Keybind Labels**
   - HUD and chat keybind hints (`H`, `K`, `Space`, `LShift`, `Mouse 4`, etc.) stay clean and readable even on Russian layouts/locales.
 
@@ -49,9 +50,10 @@ Run **`/et`** (or **`/endtracker`**) to open the clickable control menu:
 | **26.4 / 26.4.1** | `mc-26.4` | `neoforge-26.4` |
 | **26.3** | `main` | `neoforge-26.3` |
 | **26.2** | `mc-26.2` | `neoforge-26.2` |
+| **1.21.1** | `mc-1.21.1` | `neoforge-1.21.1` |
 
-- **Fabric requirements:** Fabric Loader, Fabric API (required), Xaero's Minimap & World Map (optional).
-- **NeoForge requirements:** NeoForge (client-side only), Xaero's Minimap & World Map (optional).
+- **Fabric requirements:** Fabric Loader, Fabric API (required), Xaero's Minimap / World Map and/or JourneyMap (optional).
+- **NeoForge requirements:** NeoForge (client-side only), Xaero's Minimap / World Map and/or JourneyMap (optional).
 - **Java:** Java 21 (for MC 1.21.1) / Java 25 (for MC 26.x).
 
 ## Download

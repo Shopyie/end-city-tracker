@@ -4,7 +4,7 @@
     "version": "${version}",
 
     "name": "End City Tracker",
-    "description": "Client-side Fabric mod that automatically detects, tracks, and navigates to End Cities and End Ships (Elytra) with a HUD compass and Xaero's Minimap/World Map integration.",
+    "description": "Client-side Fabric mod that automatically detects, tracks, and navigates to End Cities and End Ships (Elytra) with a HUD compass and Xaero's Minimap/World Map & JourneyMap integration.",
     "authors": [
         "Shopyie"
     ],
