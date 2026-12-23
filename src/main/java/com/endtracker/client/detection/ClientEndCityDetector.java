@@ -3,7 +3,7 @@ package com.endtracker.client.detection;
 import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
-import com.endtracker.client.integration.XaeroIntegration;
+import com.endtracker.client.integration.MapIntegration;
 import com.endtracker.client.prediction.EndCityPredictor;
 import com.endtracker.client.prediction.SeedlessRoutePlanner;
 import net.minecraft.client.Minecraft;
@@ -302,7 +302,7 @@ public final class ClientEndCityDetector {
                     && (tdx * tdx + tdz * tdz) < EndCityDataStore.DEDUP_RADIUS * EndCityDataStore.DEDUP_RADIUS)) {
                 EndCityDataStore.markCandidateReached(EndCityDataStore.getTargetX(), EndCityDataStore.getTargetZ());
                 EndCityDataStore.markCandidateReached(ref.x(), ref.z());
-                XaeroIntegration.removeNearbyEstimatedWaypoint(ref.x(), ref.z(), EndCityDataStore.DEDUP_RADIUS);
+                MapIntegration.removeNearbyEstimatedWaypoint(ref.x(), ref.z(), EndCityDataStore.DEDUP_RADIUS);
                 EndCityDataStore.clearTarget();
 
                 if (player != null) {
@@ -352,7 +352,7 @@ public final class ClientEndCityDetector {
             int ty = EndCityDataStore.getTargetY();
             int tz = EndCityDataStore.getTargetZ();
             EndCityDataStore.markCandidateReached(tx, tz);
-            XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
+            MapIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
             EndCityDataStore.clearTarget();
             player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.looted_manual_target", tx, ty, tz)));
             if (EndCityDataStore.isContinuousSearch()) {
@@ -404,12 +404,12 @@ public final class ClientEndCityDetector {
                 if (near != null) {
                     if (!near.visited() && (!EndCityDataStore.isOnlyShips() || near.hasShip())) {
                         EndCityDataStore.setEntryTarget(near);
-                        XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
+                        MapIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
                         emptyPredictionChecks = 0;
                         return; // Locked onto real city until looted
                     } else {
                         EndCityDataStore.markCandidateReached(tx, tz);
-                        XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
+                        MapIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
                         EndCityDataStore.clearTarget();
                         emptyPredictionChecks = 0;
                     }
@@ -421,7 +421,7 @@ public final class ClientEndCityDetector {
                             return;
                         }
                         EndCityDataStore.markCandidateReached(tx, tz);
-                        XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
+                        MapIntegration.removeNearbyEstimatedWaypoint(tx, tz, EndCityDataStore.DEDUP_RADIUS);
                         EndCityDataStore.clearTarget();
                         emptyPredictionChecks = 0;
                     } else {
@@ -466,7 +466,7 @@ public final class ClientEndCityDetector {
                             .toList();
                     EndCityEntry saved = EndCityDataStore.findNearestUnvisitedWithin(px, pz,
                             fresh.isEmpty() ? 4800.0 : fresh.getFirst().distanceToPlayer(), true);
-                    XaeroIntegration.removeEstimatedWaypoints();
+                    MapIntegration.removeEstimatedWaypoints();
                     if (saved != null) {
                         EndCityDataStore.setEntryTarget(saved);
                         String label = I18n.get(saved.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
@@ -490,10 +490,10 @@ public final class ClientEndCityDetector {
                     lastCheckedTargetZ = next.blockZ();
                     for (EndCityPredictor.PredictedCity p : fresh) {
                         String name = p.hasShip() ? "End Ship (Est)" : "End City (Est)";
-                        XaeroIntegration.addWaypoint(name, p.blockX(), p.blockY(), p.blockZ(), true, p.hasShip());
+                        MapIntegration.addWaypoint(name, p.blockX(), p.blockY(), p.blockZ(), true, p.hasShip());
                     }
                     String label = I18n.get(next.hasShip() ? "endtracker.label.ship" : "endtracker.label.city");
-                    String xaero = XaeroIntegration.isXaeroAvailable() ? I18n.get("endtracker.label.xaero_active") : "";
+                    String xaero = MapIntegration.getActiveMapTag();
                     player.sendSystemMessage(Component.literal(I18n.get(
                             initial ? "endtracker.msg.start_target_set" : "endtracker.msg.next_target",
                             label, next.blockX(), next.blockY(), next.blockZ(), Math.round(next.distanceToPlayer()), xaero)));
@@ -535,7 +535,7 @@ public final class ClientEndCityDetector {
         EndCityEntry nearest = EndCityDataStore.findNearestUnvisitedWithin(px, pz, 350.0, true);
         if (nearest != null) {
             EndCityDataStore.setEntryTarget(nearest);
-            XaeroIntegration.removeRouteWaypoints();
+            MapIntegration.removeRouteWaypoints();
             String label = I18n.get(nearest.hasShip() ? "endtracker.label.ship" : "endtracker.label.city").trim();
             player.sendSystemMessage(Component.literal(I18n.get(
                     "endtracker.msg.route_found_city",
@@ -569,9 +569,9 @@ public final class ClientEndCityDetector {
             if (rt != null) {
                 EndCityDataStore.setLastRouteDir(rt.dirX(), rt.dirZ());
                 EndCityDataStore.setRouteTarget(rt.blockX(), rt.blockY(), rt.blockZ());
-                XaeroIntegration.setRouteWaypoint(rt.blockX(), rt.blockY(), rt.blockZ());
+                MapIntegration.setRouteWaypoint(rt.blockX(), rt.blockY(), rt.blockZ());
             } else {
-                XaeroIntegration.removeRouteWaypoints();
+                MapIntegration.removeRouteWaypoints();
                 EndCityDataStore.clearTarget();
                 player.sendSystemMessage(Component.literal(I18n.get("endtracker.msg.route_none_left")));
             }
@@ -701,7 +701,7 @@ public final class ClientEndCityDetector {
                                             EndCityEntry created = EndCityDataStore.findEntryNear(targetX, targetZ, 24.0);
                                             if (created != null && !created.visited() && !EndCityDataStore.isSkipped(created)) {
                                                 EndCityDataStore.setEntryTarget(created);
-                                                XaeroIntegration.removeRouteWaypoints();
+                                                MapIntegration.removeRouteWaypoints();
                                             }
                                         }
                                     }

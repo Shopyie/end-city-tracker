@@ -83,7 +83,7 @@
   "endtracker.msg.already_looted_prompt": "§e[EndTracker] §fNo Elytra item frame detected on this ship. Confirm looted? (§e[%s]§f)",
   "endtracker.msg.done_none_nearby": "§e[EndTracker] §fNo active or nearby unlooted End City/Ship to mark.",
 
-  "endtracker.msg.route_started": "§b[EndTracker] §fSeedless corridor routing §aSTARTED§f! Guiding you through unexplored corridors (Xaero + HUD radar).",
+  "endtracker.msg.route_started": "§b[EndTracker] §fSeedless corridor routing §aSTARTED§f! Guiding you through unexplored corridors (Map + HUD radar).",
   "endtracker.msg.route_stopped": "§e[EndTracker] §fSeedless corridor routing §cSTOPPED§f.",
   "endtracker.msg.route_found_city": "§b[EndTracker] §fDetected unlooted %s at §e[%s, %s, %s] §7(~%s blocks) §aLocking target!",
   "endtracker.msg.route_none_left": "§e[EndTracker] §fAll nearby corridors are swept! Fly further out or run §e/et route clear§f.",
@@ -117,5 +117,7 @@
   "endtracker.label.unvisited": "§c✗ New",
   "endtracker.label.looted": "§a✓ Looted",
   "endtracker.label.unlooted": "§c✗ Unlooted",
-  "endtracker.label.xaero_active": " §d(+Xaero)"
+  "endtracker.label.xaero_active": " §d(+Xaero)",
+  "endtracker.label.journeymap_active": " §d(+JourneyMap)",
+  "endtracker.label.maps_active": " §d(+Xaero & JourneyMap)"
 }
