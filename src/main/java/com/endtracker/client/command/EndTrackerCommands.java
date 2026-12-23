@@ -4,7 +4,7 @@ import com.endtracker.client.EndTrackerClient;
 import com.endtracker.client.config.EndCityDataStore;
 import com.endtracker.client.config.EndCityEntry;
 import com.endtracker.client.detection.ClientEndCityDetector;
-import com.endtracker.client.integration.XaeroIntegration;
+import com.endtracker.client.integration.MapIntegration;
 import com.endtracker.client.render.EndTrackerHud;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -153,11 +153,11 @@ public final class EndTrackerCommands {
         }
 
         EndCityDataStore.setSeedlessRouting(false);
-        XaeroIntegration.removeRouteWaypoints();
+        MapIntegration.removeRouteWaypoints();
         EndCityDataStore.setContinuousSearch(true);
 
         EndCityDataStore.clearTarget();
-        XaeroIntegration.removeEstimatedWaypoints();
+        MapIntegration.removeEstimatedWaypoints();
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.start_searching")));
         ClientEndCityDetector.startPrediction(player);
         return 1;
@@ -168,7 +168,7 @@ public final class EndTrackerCommands {
             EndCityDataStore.setHudEnabled(true);
         }
         EndCityDataStore.setContinuousSearch(false);
-        XaeroIntegration.removeEstimatedWaypoints();
+        MapIntegration.removeEstimatedWaypoints();
         EndCityDataStore.setSeedlessRouting(true);
 
         if (source != null) {
@@ -186,8 +186,8 @@ public final class EndTrackerCommands {
         EndCityDataStore.setSeedlessRouting(false);
         EndCityDataStore.clearTarget();
         EndCityDataStore.resetSearchHistory();
-        XaeroIntegration.removeEstimatedWaypoints();
-        XaeroIntegration.removeRouteWaypoints();
+        MapIntegration.removeEstimatedWaypoints();
+        MapIntegration.removeRouteWaypoints();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.stopped")));
         return 1;
@@ -207,7 +207,7 @@ public final class EndTrackerCommands {
 
         if (EndCityDataStore.isTargetRoute()) {
             EndCityDataStore.markRouteNodeSkipped(tx, tz);
-            XaeroIntegration.removeRouteWaypoints();
+            MapIntegration.removeRouteWaypoints();
             EndCityDataStore.clearTarget();
             context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.skipped")));
             EndCityDataStore.setSeedlessRouting(true);
@@ -216,7 +216,7 @@ public final class EndTrackerCommands {
         }
 
         EndCityDataStore.skipCity(tx, tz, EndCityDataStore.getTargetEntryId());
-        XaeroIntegration.removeNearbyEstimatedWaypoint(tx, tz, 140.0);
+        MapIntegration.removeNearbyEstimatedWaypoint(tx, tz, 140.0);
         EndCityDataStore.clearTarget();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.skipped")));
@@ -270,7 +270,7 @@ public final class EndTrackerCommands {
         if (EndCityDataStore.isTargetRoute()) {
             EndCityDataStore.clearTarget();
         }
-        XaeroIntegration.removeRouteWaypoints();
+        MapIntegration.removeRouteWaypoints();
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.route_stopped")));
         return 1;
     }
@@ -290,7 +290,7 @@ public final class EndTrackerCommands {
 
     private static int executeClearRoute(CommandContext<FabricClientCommandSource> context) {
         EndCityDataStore.clearExploredCells();
-        XaeroIntegration.removeRouteWaypoints();
+        MapIntegration.removeRouteWaypoints();
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.route_cleared")));
         return 1;
     }
@@ -300,7 +300,7 @@ public final class EndTrackerCommands {
     }
 
     private static int executeSetShips(CommandContext<FabricClientCommandSource> context, boolean enable) {
-        if (enable != EndCityDataStore.isOnlyShips()) XaeroIntegration.removeEstimatedWaypoints();
+        if (enable != EndCityDataStore.isOnlyShips()) MapIntegration.removeEstimatedWaypoints();
         EndCityDataStore.setOnlyShips(enable);
         context.getSource().sendFeedback(Component.literal(I18n.get(
                 enable ? "endtracker.msg.ships_on" : "endtracker.msg.ships_off"
@@ -404,8 +404,8 @@ public final class EndTrackerCommands {
     private static int executeClear(CommandContext<FabricClientCommandSource> context) {
         int count = EndCityDataStore.getEntries().size();
         EndCityDataStore.clearAll();
-        XaeroIntegration.removeEstimatedWaypoints();
-        XaeroIntegration.removeRouteWaypoints();
+        MapIntegration.removeEstimatedWaypoints();
+        MapIntegration.removeRouteWaypoints();
 
         context.getSource().sendFeedback(Component.literal(I18n.get("endtracker.msg.cleared", count)));
         return 1;

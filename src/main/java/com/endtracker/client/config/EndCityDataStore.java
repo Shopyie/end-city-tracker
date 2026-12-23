@@ -1,6 +1,6 @@
 package com.endtracker.client.config;
 
-import com.endtracker.client.integration.XaeroIntegration;
+import com.endtracker.client.integration.MapIntegration;
 import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -434,7 +434,7 @@ public final class EndCityDataStore {
         save();
 
         String name = hasShip ? "End Ship" : "End City";
-        XaeroIntegration.addWaypoint(name, x, y, z, false, hasShip);
+        MapIntegration.addWaypoint(name, x, y, z, false, hasShip);
 
         return true;
     }
@@ -579,7 +579,7 @@ public final class EndCityDataStore {
                         entries.set(i, updated);
                         liveLootStates.remove(id);
                         save();
-                        XaeroIntegration.markWaypointLooted(updated.x(), updated.y(), updated.z(), updated.hasShip());
+                        MapIntegration.markWaypointLooted(updated.x(), updated.y(), updated.z(), updated.hasShip());
                     }
                     return null;
                 }
@@ -587,7 +587,7 @@ public final class EndCityDataStore {
                 entries.set(i, updated);
                 liveLootStates.remove(id);
                 save();
-                XaeroIntegration.markWaypointLooted(updated.x(), updated.y(), updated.z(), updated.hasShip());
+                MapIntegration.markWaypointLooted(updated.x(), updated.y(), updated.z(), updated.hasShip());
                 return updated;
             }
         }
@@ -631,10 +631,10 @@ public final class EndCityDataStore {
                 save();
                 if ((dx * dx + dz * dz) > 16.0 * 16.0) {
                     if (updated.visited()) {
-                        XaeroIntegration.markWaypointLooted(nx, ny, nz, updated.hasShip());
+                        MapIntegration.markWaypointLooted(nx, ny, nz, updated.hasShip());
                     } else {
                         String name = updated.hasShip() ? "End Ship" : "End City";
-                        XaeroIntegration.addWaypoint(name, nx, ny, nz, false, updated.hasShip());
+                        MapIntegration.addWaypoint(name, nx, ny, nz, false, updated.hasShip());
                     }
                 }
                 return updated;
@@ -659,9 +659,9 @@ public final class EndCityDataStore {
                 }
                 save();
                 if (updated.visited()) {
-                    XaeroIntegration.markWaypointLooted(shipX, shipY, shipZ, true);
+                    MapIntegration.markWaypointLooted(shipX, shipY, shipZ, true);
                 } else {
-                    XaeroIntegration.addWaypoint("End Ship", shipX, shipY, shipZ, false, true);
+                    MapIntegration.addWaypoint("End Ship", shipX, shipY, shipZ, false, true);
                 }
                 return updated;
             }
@@ -788,7 +788,7 @@ public final class EndCityDataStore {
             hasTarget = false;
             targetHasShip = false;
         }
-        XaeroIntegration.removeEstimatedWaypoints();
+        MapIntegration.removeEstimatedWaypoints();
         save();
         LOGGER.info("[EndTracker] World seed cleared; seed-based search disabled.");
     }
@@ -805,7 +805,7 @@ public final class EndCityDataStore {
                 hasTarget = false;
                 targetHasShip = false;
             }
-            XaeroIntegration.removeEstimatedWaypoints();
+            MapIntegration.removeEstimatedWaypoints();
         }
         worldSeed = seed;
         save();
@@ -942,10 +942,10 @@ public final class EndCityDataStore {
         for (EndCityEntry entry : entries) {
             boolean ok;
             if (entry.visited()) {
-                ok = XaeroIntegration.markWaypointLooted(entry.x(), entry.y(), entry.z(), entry.hasShip());
+                ok = MapIntegration.markWaypointLooted(entry.x(), entry.y(), entry.z(), entry.hasShip());
             } else {
                 String name = entry.hasShip() ? "End Ship" : "End City";
-                ok = XaeroIntegration.addWaypoint(name, entry.x(), entry.y(), entry.z(), false, entry.hasShip());
+                ok = MapIntegration.addWaypoint(name, entry.x(), entry.y(), entry.z(), false, entry.hasShip());
             }
             if (ok) count++;
         }
